@@ -4,7 +4,7 @@ Cursor나 Codex에서 사용자 요청을 받아 코드를 수정할 때 쓰는 
 
 ## 사용법
 
-1. 대상 프로젝트 루트에 [AGENTS.md](AGENTS.md)와 [.rosetta/task-template.md](.rosetta/task-template.md)를 가져온다. 기존 `AGENTS.md`가 있으면 프로젝트 규칙과 함께 합친다.
+1. 대상 프로젝트 루트에 [AGENTS.md](AGENTS.md), [작업 템플릿](.rosetta/task-template.md), [검증 계획 예제](.rosetta/verify.json)를 가져온다. 기존 `AGENTS.md`가 있으면 프로젝트 규칙과 함께 합친다.
 2. 대상 프로젝트를 열고 평소처럼 요청한다. 예를 들어 “검색 결과가 없을 때 빈 상태 안내를 보여줘. AGENTS.md 순서대로 작업해 줘.”
 3. 작은 변경은 채팅에서 계획과 결과를 확인한다. 세션을 이어가야 하는 변경은 작업 템플릿을 복사해 계획과 검증 결과를 남긴다.
 
@@ -12,7 +12,27 @@ Cursor나 Codex에서 사용자 요청을 받아 코드를 수정할 때 쓰는 
 |---|---|
 | **Route** | 수정 범위와 완료 조건을 정하고 확인 방법을 연결한다. |
 | **Implement** | 기존 프로젝트 구조에 맞춰 코드를 수정한다. |
-| **Verify** | 최종 변경본에서 필요한 검사를 실행하고 결과를 남긴다. |
-| **Record** | 변경 내용과 검사 결과를 정리하고 `DONE` 또는 `INCOMPLETE`로 기록한다. |
+| **Verify** | 검증 계획에 지정한 필수 검사를 선택된 커밋에서 실행한다. |
+| **Record** | CLI가 자동 검사 결과와 판정을 저장한다. 작업 기록에 남은 수동 확인을 적는다. |
 
-이 흐름은 Markdown 지침으로 적용한다. `agent_rosetta/`의 Python 코드는 완료 판정 규칙을 실험하는 프로토타입이다.
+## 로컬 검증
+
+Python 3.10 이상과 Git이 필요하다. agent-rosetta를 설치한 뒤 검증할 프로젝트에서 실행한다.
+
+```bash
+# agent-rosetta 저장소에서
+python3 -m pip install .
+# 대상 프로젝트에서
+rosetta verify
+rosetta verify --ref <commit-sha> --plan .rosetta/verify.json
+```
+
+이 저장소에서는 설치 없이 `python3 -m agent_rosetta verify`로 실행할 수 있다.
+
+검증 계획의 `requirements`에 완료 조건별 필수 검사 ID를 연결한다. `checks`에는 각 검사의 명령과 인자를 배열로 적는다. 명령은 프로젝트 루트에서 실행되므로 신뢰하는 커밋의 검증 계획을 사용한다.
+
+기본 검증 대상은 `HEAD`다. CLI는 지정한 커밋과 그 안의 계획을 임시 Git 작업 트리에서 검증한다. 원래 작업 트리의 미커밋 파일과 로컬 전용 설정은 복사하지 않는다. 검사 전후에 체크아웃을 확인하므로 테스트가 소스 파일을 수정하면 실패로 기록한다. 빌드 캐시 같은 Git 무시 파일은 생성할 수 있다.
+
+결과는 Git 공용 디렉터리 아래 `rosetta/runs/<attempt-id>/`에 보관한다. CLI가 출력한 `attempt.json`에는 커밋 SHA, 검증 계획 해시, 실행 명령, 검사 판정과 로그 파일명이 들어 있다. 종료 코드 0은 `DONE`, 1은 `FAILED`, 2는 검증을 시작하거나 기록할 수 없는 오류다.
+
+CI에서 쓰려면 검증할 커밋을 체크아웃한 뒤 같은 명령을 실행한다. 머지 차단은 저장소에서 해당 CI 검사를 필수로 지정해야 적용된다.
