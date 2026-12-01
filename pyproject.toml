@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "agent-rosetta"
-version = "0.1.0"
+version = "0.2.0"
 requires-python = ">=3.10"
 
 [project.scripts]
@@ -12,3 +12,6 @@ rosetta = "agent_rosetta.__main__:main"
 
 [tool.setuptools]
 packages = ["agent_rosetta"]
+
+[tool.setuptools.package-data]
+agent_rosetta = ["templates/*.md", "templates/*.json"]

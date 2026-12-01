@@ -1,0 +1,7 @@
+{
+  "task_id": "task-01",
+  "version": "1",
+  "scope": "Describe the change to verify.",
+  "requirements": {},
+  "checks": {}
+}

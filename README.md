@@ -4,9 +4,23 @@ Cursor나 Codex에서 사용자 요청을 받아 코드를 수정할 때 쓰는 
 
 ## 사용법
 
-1. 대상 프로젝트 루트에 [AGENTS.md](AGENTS.md), [작업 템플릿](.rosetta/task-template.md), [검증 계획 예제](.rosetta/verify.json)를 가져온다. 기존 `AGENTS.md`가 있으면 프로젝트 규칙과 함께 합친다.
-2. 대상 프로젝트를 열고 평소처럼 요청한다. 예를 들어 “검색 결과가 없을 때 빈 상태 안내를 보여줘. AGENTS.md 순서대로 작업해 줘.”
-3. 작은 변경은 채팅에서 계획과 결과를 확인한다. 세션을 이어가야 하는 변경은 작업 템플릿을 복사해 계획과 검증 결과를 남긴다.
+Python 3.10 이상과 Git이 필요하다. CLI는 한 번 설치하고, 적용할 저장소마다 `rosetta init`을 실행한다.
+
+```bash
+python3 -m pip install 'git+https://github.com/00700lsm/agent-rosetta.git'
+cd /path/to/your-repo
+rosetta init
+```
+
+새로 만든 디렉터리라면 `git init`을 먼저 실행한다. 다른 위치에 있는 저장소는 `rosetta init /path/to/your-repo`로 지정할 수 있다.
+
+| 설치 파일 | 역할 |
+|---|---|
+| `AGENTS.md` | Rosetta 작업 규칙. 기존 문서가 있으면 규칙을 한 번만 덧붙인다. |
+| `.rosetta/task-template.md` | 완료 조건과 작업·검증 결과 기록 양식. |
+| `.rosetta/verify.json` | 대상 프로젝트의 완료 조건과 검사 명령을 연결하는 계획. |
+
+기존 검증 계획과 작업 템플릿은 그대로 사용한다. 처음 생성된 검증 계획의 `requirements`와 `checks`는 비어 있다. 프로젝트에서 실제로 실행하는 검사 명령을 연결한 뒤 검증할 변경과 함께 커밋한다. Cursor나 Codex에서 대상 프로젝트를 열고 평소처럼 작업을 요청하면 된다.
 
 | 단계 | 작업 |
 |---|---|
@@ -17,17 +31,14 @@ Cursor나 Codex에서 사용자 요청을 받아 코드를 수정할 때 쓰는 
 
 ## 로컬 검증
 
-Python 3.10 이상과 Git이 필요하다. agent-rosetta를 설치한 뒤 검증할 프로젝트에서 실행한다.
+대상 저장소에서 실행한다.
 
 ```bash
-# agent-rosetta 저장소에서
-python3 -m pip install .
-# 대상 프로젝트에서
 rosetta verify
 rosetta verify --ref <commit-sha> --plan .rosetta/verify.json
 ```
 
-이 저장소에서는 설치 없이 `python3 -m agent_rosetta verify`로 실행할 수 있다.
+이 저장소에서는 설치 없이 `python3 -m agent_rosetta init <path>`와 `python3 -m agent_rosetta verify`를 실행할 수 있다. [Rosetta 자체 검증 계획](.rosetta/verify.json)은 작성 예제로 볼 수 있다.
 
 검증 계획의 `requirements`에 완료 조건별 필수 검사 ID를 연결한다. `checks`에는 각 검사의 명령과 인자를 배열로 적는다. 명령은 프로젝트 루트에서 실행되므로 신뢰하는 커밋의 검증 계획을 사용한다.
 
