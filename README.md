@@ -74,7 +74,7 @@ uvx --from git+https://github.com/00700lsm/agent-rosetta.git rosetta init --here
 uvx --from git+https://github.com/00700lsm/agent-rosetta.git rosetta init --here --agents claude,cursor,codex
 ```
 
-필요한 지침과 스캐폴드 파일만 대상 프로젝트 안에 생성되며, `agent-rosetta` CLI 자체는 프로젝트 의존성으로 추가되지 않습니다.
+필요한 지침과 스캐폴드 파일, 그리고 프로젝트 전용 격리 CLI(`.harness/.venv/bin/rosetta`)만 대상 프로젝트 안에 생성됩니다. `.harness/.gitignore`가 `.venv/`를 자동 제외하며, `agent-rosetta`는 프로젝트 의존성이나 전역 PATH에 추가되지 않습니다. (로컬 CLI 생성을 건너뛰려면 `--no-local-cli` 옵션을 줍니다.)
 
 ### 작업 시작
 
@@ -145,6 +145,8 @@ project/
 │   └── references/             # start, revise, verify
 ├── [tool-specific adapters]    # 선택한 에이전트 프로필만 생성
 └── .harness/
+    ├── .gitignore              # .venv/ 및 generated/*.json 제외
+    ├── .venv/                  # 프로젝트 전용 격리 CLI (Git 미추적)
     ├── agent-install.json
     ├── governance/
     │   ├── principles.md
@@ -200,7 +202,7 @@ uvx --refresh --from git+https://github.com/00700lsm/agent-rosetta.git rosetta u
 uvx --refresh --from git+https://github.com/00700lsm/agent-rosetta.git rosetta update --root .
 ```
 
-설치할 때 기록한 해시와 현재 파일이 같을 때만 자동으로 갱신합니다. 사용자가 직접 수정한 파일이나 관리 블록은 `CONFLICT`로 표시하고 덮어쓰지 않습니다. 자세한 명령과 버전 고정 방법은 [docs/agent-integration.md](docs/agent-integration.md)를 참고하세요.
+설치할 때 기록한 해시와 현재 파일이 같을 때만 자동으로 갱신하며, 프로젝트 전용 로컬 CLI(`.harness/.venv/bin/rosetta`)도 함께 새 버전으로 동기화합니다. 사용자가 직접 수정한 파일이나 관리 블록은 `CONFLICT`로 표시하고 덮어쓰지 않습니다. 자세한 명령과 버전 고정 방법은 [docs/agent-integration.md](docs/agent-integration.md)를 참고하세요.
 
 ## 🧰 v0.5 프로토타입 범위
 

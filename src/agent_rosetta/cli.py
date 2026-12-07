@@ -4,7 +4,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from .agent_setup import install_agents, update_agents
+from .agent_setup import install_agents, install_local_cli, update_agents
 from .core import (
     assemble_context, root_path, validate_impact, work_path,
 )
@@ -48,11 +48,13 @@ def build_parser() -> argparse.ArgumentParser:
         "--agents", default="all",
         help="Comma-separated profiles: generic,codex,opencode,claude,cursor,gemini,copilot (default: all)",
     )
+    init.add_argument("--no-local-cli", action="store_true", help="Skip creating .harness/.venv project-local CLI")
 
     update = commands.add_parser("update", help="Safely update project-local harness and agent files")
     update.add_argument("--root", type=Path, default=Path.cwd(), help="Target project root")
     update.add_argument("--agents", help="Override installed agent profiles (comma-separated)")
     update.add_argument("--dry-run", action="store_true", help="Preview without writing files")
+    update.add_argument("--no-local-cli", action="store_true", help="Skip updating .harness/.venv project-local CLI")
 
     scan = commands.add_parser("scan", help="Internal utility: scan statically observable Python code")
     scan.add_argument("--root", type=Path, default=Path.cwd())
@@ -128,13 +130,20 @@ def main(argv: list[str] | None = None) -> int:
                 print(status)
             result = install_agents(root, args.agents)
             _print_install_result(result)
+            if not args.no_local_cli:
+                cli_result = install_local_cli(root)
+                print(f"[{cli_result['action']}] {cli_result['path']}: {cli_result['reason']}")
             print(f"Initialized project: {root}")
             print("The target application does not gain an agent-rosetta runtime dependency.")
             return 1 if result["conflicts"] else 0
 
         if args.command == "update":
-            result = update_agents(root_path(args.root), args.agents, dry_run=args.dry_run)
+            root = root_path(args.root)
+            result = update_agents(root, args.agents, dry_run=args.dry_run)
             _print_install_result(result)
+            if not args.no_local_cli:
+                cli_result = install_local_cli(root, dry_run=args.dry_run)
+                print(f"[{cli_result['action']}] {cli_result['path']}: {cli_result['reason']}")
             return 1 if result["conflicts"] else 0
 
         if args.command == "scan":

@@ -4,12 +4,17 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import shutil
+import subprocess
+import sys
 import tempfile
 from pathlib import Path
 from typing import Any
 
 from . import __version__
 from .templates import FILES as HARNESS_FILES
+
+REPO_SPEC = "git+https://github.com/00700lsm/agent-rosetta.git"
 
 MANIFEST = Path(".harness/agent-install.json")
 BEGIN = "<!-- agent-rosetta:begin -->"
@@ -76,7 +81,12 @@ Read the command argument after `/rosetta`:
 
 The CLI commands `scan`, `spec validate/graph/impact/approve`, `impact validate`, and `context` are implementation utilities for the agent. Invoke them as needed; they are not a checklist for the user.
 
-Use `uvx --from git+https://github.com/00700lsm/agent-rosetta.git rosetta <command>` in a target project. When developing agent-rosetta itself, use `uv run rosetta <command>` after `uv sync --extra dev`.
+Resolve the CLI binary in this priority order (prefer project-local execution without network calls):
+1. Project-local isolated CLI: `.harness/.venv/bin/rosetta <command>` (Windows: `.harness/.venv/Scripts/rosetta.exe`)
+2. Active repo development checkout (only when developing agent-rosetta itself): `uv run rosetta <command>`
+3. Local PATH binary (if installed): `rosetta <command>`
+4. Offline uv cache fallback: `uvx --offline --from git+https://github.com/00700lsm/agent-rosetta.git rosetta <command>`
+5. Last resort (only if local cache is empty): `uvx --from git+https://github.com/00700lsm/agent-rosetta.git rosetta <command>`
 """
 
 AGENT_BLOCK = f"""{BEGIN}
@@ -513,3 +523,73 @@ def update_agents(root: Path, profiles: str | list[str] | None = None, *, dry_ru
     state = _load_manifest(root)
     selected = profiles if profiles is not None else state.get("profiles") or "all"
     return install_agents(root, selected, dry_run=dry_run)
+
+
+def _local_cli_paths(root: Path) -> tuple[Path, Path, Path]:
+    venv_dir = _safe_target(root, ".harness/.venv")
+    if os.name == "nt":
+        return venv_dir, venv_dir / "Scripts" / "python.exe", venv_dir / "Scripts" / "rosetta.exe"
+    return venv_dir, venv_dir / "bin" / "python", venv_dir / "bin" / "rosetta"
+
+
+def _default_cli_source() -> str:
+    candidate = Path(__file__).resolve().parents[2]
+    if (candidate / "pyproject.toml").is_file() and (candidate / "src" / "agent_rosetta").is_dir():
+        return str(candidate)
+    return REPO_SPEC
+
+
+def install_local_cli(root: Path, *, source: str | None = None, dry_run: bool = False) -> dict[str, Any]:
+    """Install or update the project-isolated CLI under .harness/.venv."""
+    root = Path(root).resolve()
+    venv_dir, venv_python, venv_rosetta = _local_cli_paths(root)
+    action = "UPDATE" if venv_rosetta.exists() else "INSTALL"
+    rel_bin = venv_rosetta.relative_to(root).as_posix()
+    install_source = source or _default_cli_source()
+    if dry_run:
+        return {
+            "ok": True,
+            "dry_run": True,
+            "action": action,
+            "path": rel_bin,
+            "reason": f"would sync project-local CLI from {install_source}",
+        }
+    uv_bin = shutil.which("uv")
+    if not uv_bin:
+        return {
+            "ok": False,
+            "dry_run": False,
+            "action": "SKIP",
+            "path": rel_bin,
+            "reason": "uv not found on PATH; skipped .harness/.venv setup",
+        }
+    venv_dir.parent.mkdir(parents=True, exist_ok=True)
+    if not venv_python.exists():
+        created = subprocess.run([uv_bin, "venv", str(venv_dir)], capture_output=True, text=True)
+        if created.returncode != 0:
+            return {
+                "ok": False,
+                "dry_run": False,
+                "action": "WARN",
+                "path": rel_bin,
+                "reason": (created.stderr or created.stdout).strip() or "failed to create .harness/.venv",
+            }
+    base_cmd = [uv_bin, "pip", "install", "--python", str(venv_python), "--reinstall-package", "agent-rosetta"]
+    installed = subprocess.run([*base_cmd, "--offline", install_source], capture_output=True, text=True)
+    if installed.returncode != 0:
+        installed = subprocess.run([*base_cmd, install_source], capture_output=True, text=True)
+    if installed.returncode != 0:
+        return {
+            "ok": False,
+            "dry_run": False,
+            "action": "WARN",
+            "path": rel_bin,
+            "reason": (installed.stderr or installed.stdout).strip() or "failed to install local CLI",
+        }
+    return {
+        "ok": True,
+        "dry_run": False,
+        "action": action,
+        "path": rel_bin,
+        "reason": f"project-local CLI ready ({__version__})",
+    }

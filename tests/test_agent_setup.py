@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from agent_rosetta.agent_setup import install_agents, update_agents
+from agent_rosetta.agent_setup import install_agents, install_local_cli, update_agents
 from agent_rosetta.init_project import initialize
 
 
@@ -22,7 +22,10 @@ class AgentSetupTests(unittest.TestCase):
             skill = (root / ".agents/skills/rosetta/SKILL.md").read_text(encoding="utf-8")
             self.assertIn("/rosetta start", skill)
             self.assertIn("/rosetta revise", skill)
+            self.assertIn(".harness/.venv/bin/rosetta", skill)
             self.assertIn("BDD", skill)
+            harness_gitignore = (root / ".harness/.gitignore").read_text(encoding="utf-8")
+            self.assertIn(".venv/", harness_gitignore)
             self.assertNotIn("rosetta design validate --work-id", skill)
             revise_ref = (root / ".agents/skills/rosetta/references/revise.md").read_text(encoding="utf-8")
             self.assertIn("rosetta spec impact", revise_ref)
@@ -128,6 +131,20 @@ class AgentSetupTests(unittest.TestCase):
             self.assertIn(".agents/skills/rosetta/references/start.md", state["files"])
             self.assertIn(".harness/governance/principles.md", state["files"])
             self.assertIn("AGENTS.md", state["blocks"])
+
+    def test_install_local_cli_dry_run_reports_install_then_update(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / ".harness").mkdir()
+            first = install_local_cli(root, dry_run=True)
+            self.assertTrue(first["ok"])
+            self.assertEqual(first["action"], "INSTALL")
+            self.assertFalse((root / ".harness/.venv").exists())
+            fake_bin = root / first["path"]
+            fake_bin.parent.mkdir(parents=True, exist_ok=True)
+            fake_bin.write_text("", encoding="utf-8")
+            second = install_local_cli(root, dry_run=True)
+            self.assertEqual(second["action"], "UPDATE")
 
 
 if __name__ == "__main__":

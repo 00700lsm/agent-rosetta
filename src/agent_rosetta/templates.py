@@ -1,6 +1,7 @@
 """Default .harness scaffold for specification-driven development."""
 
 FILES = {
+    ".gitignore": ".venv/\ngenerated/*.json\n",
     "governance/principles.md": """# Development Principles
 
 - Preserve the user's original intent; retain the source request.
