@@ -33,6 +33,20 @@ class TaskTests(unittest.TestCase):
             self.assertEqual(next_task(root)["work_id"], "urgent-task")
             self.assertEqual([x["work_id"] for x in list_tasks(root)], ["urgent-task"])
 
+    def test_next_skips_blocked_task_and_requires_blocker_reason(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            initialize(root)
+            create_task(root, "blocked-task", "막힌 작업", priority="urgent")
+            create_task(root, "ready-task", "진행 작업", priority="normal")
+            with self.assertRaises(ValueError):
+                update_task(root, "blocked-task", status="blocked")
+            update_task(
+                root, "blocked-task", status="blocked",
+                blocked_reason="외부 승인 대기",
+            )
+            self.assertEqual(next_task(root)["work_id"], "ready-task")
+
     def test_legacy_work_item_gets_provisional_state(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
