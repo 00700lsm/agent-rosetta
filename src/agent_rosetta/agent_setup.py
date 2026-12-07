@@ -301,7 +301,7 @@ Typed Markdown specifications are the only normative design artifacts. Set statu
 
 ## 6. Verify and record
 
-Run relevant structural, static, unit, integration, behavioral, and regression checks. Record exact commands and outcomes. Distinguish PASS, FAIL, SKIPPED, and BLOCKED. Never claim semantic proof from graph validation or passing tests alone.
+Run relevant structural, static, unit, integration, behavioral, regression, and (for changes involving permissions, state transitions, numeric/financial logic, DB writes, or external input) adversarial/abuse-case BDD checks per `references/verify.md`. Record exact commands and outcomes. Distinguish PASS, FAIL, SKIPPED, and BLOCKED. Never claim semantic proof from graph validation or passing tests alone.
 
 ## Completion report
 
@@ -317,8 +317,22 @@ Summarize delivered behavior, specifications changed, implementation areas, veri
 4. **Integration** — interactions between components, storage, and external services.
 5. **Behavioral** — each approved behavior specification against actual behavior.
 6. **Regression** — existing behavior and compatibility not intended to change.
+7. **Adversarial / Abuse-case BDD** — malicious, malformed, or edge-case attempts to break permissions, state integrity, calculations, or inputs.
 
 Choose only layers relevant to the change, but explain important omissions.
+
+## Adversarial / Abuse-case BDD hardening (final pass)
+
+After normal happy-path and behavioral checks pass, run a focused abuse-case BDD pass when the change touches **permissions/roles, state transitions, financial/numeric calculations, DB writes, or external user input** (skip for trivial copy/style-only edits). Record these scenarios under `.harness/specifications/verification/` (linked via `verifies`), not inside `behavior/`.
+
+Check only the categories relevant to the change:
+- **Authorization & IDOR**: lower roles calling privileged endpoints directly, or accessing/modifying another user's or group's resource ID.
+- **State tampering**: forcing edits/deletes on locked/finalized states (e.g., `CONFIRMED`/closed) or skipping required workflow steps.
+- **Boundary & numeric errors**: division by zero, negative/overflow amounts, missing required fields, empty/extreme strings.
+- **Concurrency & duplicate submission**: double-clicks or parallel requests attempting duplicate creation or double confirmation.
+- **Malicious input & data leakage**: oversized payloads, injection/XSS vectors, or error responses leaking stack traces or sensitive fields.
+
+If any abuse-case scenario exposes a gap, harden the implementation, add a regression test, and re-run verification. Passing abuse-case scenarios reduces real-world defects and security gaps, but does not prove complete security.
 
 ## Evidence rules
 
