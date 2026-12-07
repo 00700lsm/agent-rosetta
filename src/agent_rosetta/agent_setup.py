@@ -222,7 +222,7 @@ Statuses: planned, designing, awaiting_approval, ready, in_progress, blocked, ve
 - Identify outcomes, scope, exclusions, constraints, actors, and unresolved questions.
 - Separate confirmed facts, assumptions, proposals, and open questions.
 - **Project-wide baseline check**: Maintain three project-level master specifications when starting a repository (or update them when overall scope/architecture changes). If they do not exist yet, capture the user's PRD first, inspect existing manifests, config, migration folders, and source code, then ask the user for anything unconfirmed before designing features:
-  - Overall PRD (`requirements.project.prd` at `.harness/specifications/requirements/prd.md`): product goals, actors/roles, overall scope & exclusions, and the master map of core business processes.
+  - Overall PRD (`requirements.project.prd` at `.harness/specifications/requirements/prd.md`): **system purpose (why this system exists & business problem solved)**, **master actor/role & permission table** (including whether features are for all users, guests, or specific roles), overall scope & exclusions, and the master map of core business processes.
   - Tech stack (`technical.project.stack` at `.harness/specifications/technical/stack.md`): language, runtime, framework, architecture/module conventions, build & test tooling.
   - Overall DB & migration (`data.project.schema` at `.harness/specifications/data/schema.md`): database engine, core entity/table map, schema ownership, query style (ORM, query builder, raw SQL), and migration strategy (e.g., Flyway, Liquibase, Alembic, Prisma, SQL scripts), linking to authoritative DDL/migrations.
 - Keep task-specific raw requests in `.harness/work/<work-id>/requirements.md` while keeping the project-wide PRD authoritative in `requirements.project.prd`.
@@ -233,10 +233,11 @@ Statuses: planned, designing, awaiting_approval, ready, in_progress, blocked, ve
 Refine the overall PRD (`requirements.project.prd`) into two complementary layers so features stay grounded in a cohesive user/business process instead of becoming fragmented screens or isolated functions:
 
 1. **Business process first (`behavior/`, BDD perspective)**:
-   - Refine each core process from `requirements.project.prd` directly into an end-to-end business workflow using three mandatory sections:
-     1. **Step-by-step workflow & role handoffs**: who starts, what they do, who takes over next, and where the process ends.
-     2. **State-action matrix**: for each business state, what each role can do, what is blocked, and **what next action the UI/system should guide the user toward** (prevents cluttered screens where users do not know what to do next).
-     3. **Work-situation BDD scenarios (Given/When/Then)**: describe connected real-world work journeys across steps and roles.
+   - Refine each core process from `requirements.project.prd` directly into an end-to-end business workflow using four mandatory sections:
+     1. **Purpose & target users (Why & Who)**: 1-3 lines stating the business purpose of this process (why users need it and what outcome it achieves), plus the exact target users/roles and their permission scope (e.g., `all users`, `guest`, or canonical roles from `requirements.project.prd` / `quality.security.rbac` such as `PM: edit`, `Group Lead: confirm`, `Executive: read-only`).
+     2. **Step-by-step workflow & role handoffs**: who starts, what they do, who takes over next, and where the process ends.
+     3. **State-action matrix**: for each business state, what each role can do, what is blocked, and **what next action the UI/system should guide the user toward** (prevents cluttered screens where users do not know what to do next).
+     4. **Work-situation BDD scenarios (Given/When/Then)**: describe connected real-world work journeys across steps and roles.
    - **Anti-patterns to avoid in `behavior/`**: Do **not** turn `REQ-01, REQ-02...` into isolated 1:1 CRUD/button test cases, and do **not** mix low-level HTTP/API status codes (e.g., `403`, `409`) into `behavior/`—put API error contracts in `interface/` and technical test cases in `verification/`.
    - Do **not** create a 1:1 `requirements.<domain>.<feature>` file for every `behavior` by default; only split out a feature-level `requirements.*` spec when a complex policy/regulation or shared requirement is depended on by multiple flows.
 2. **Supporting typed specifications separately (only what the task needs)**:
@@ -371,10 +372,11 @@ For each specification that genuinely needs changes:
 - Increment `version` in YAML frontmatter (e.g., `1` -> `2`).
 - Set `status: proposed` so unapproved revisions cannot silently enter implementation.
 - Preserve existing intent and unaffected sections; update only what the change requires.
-- If revising a `behavior/` spec, enforce the 3-part business-process structure:
-  1. Workflow & role handoffs (who acts, what changes, who takes over next)
-  2. State-action matrix (allowed actions, blocked actions, guided next action per state)
-  3. Work-situation BDD scenarios (avoid 1:1 `REQ-*` CRUD checklists and keep HTTP status codes in `interface/`)
+- If revising a `behavior/` spec, enforce the 4-part business-process structure:
+  1. Purpose & target users (why this process exists + exact users/roles & permissions, e.g., all users or canonical roles)
+  2. Workflow & role handoffs (who acts, what changes, who takes over next)
+  3. State-action matrix (allowed actions, blocked actions, guided next action per state)
+  4. Work-situation BDD scenarios (avoid 1:1 `REQ-*` CRUD checklists and keep HTTP status codes in `interface/`)
 - Add missing `references` / `depends_on` / `verifies` links if `[same-domain (unlinked)]` revealed a real connection.
 - Append a concise entry to `## History` at the bottom of each revised spec: date, new version, `work_id`, what changed, and why.
 

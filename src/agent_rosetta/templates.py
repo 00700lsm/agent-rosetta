@@ -50,14 +50,15 @@ Authoring rhythm:
 
 The actual schema, deployment configuration, and source code remain authoritative where applicable. Markdown should state rules and link to those sources rather than duplicate volatile details.
 """,
-    "specifications/requirements/README.md": "# Requirements Specifications\n\nKeep the project-wide master PRD in `prd.md` (`id: requirements.project.prd`) for overall goals, actors, scope, and the core business process map. Do not create 1:1 feature requirement files by default—refine normal features directly into `behavior/` BDD flows, and add a separate `requirements.*` spec only for complex standalone policies or shared requirements. Include a brief `## History` section when revised.\n",
+    "specifications/requirements/README.md": "# Requirements Specifications\n\nKeep the project-wide master PRD in `prd.md` (`id: requirements.project.prd`) with **system purpose (why this system exists)**, the **master actor/role & permission table** (all users, guests, or specific roles), overall scope, and the core business process map. Do not create 1:1 feature requirement files by default—refine normal features directly into `behavior/` BDD flows, and add a separate `requirements.*` spec only for complex standalone policies or shared requirements. Include a brief `## History` section when revised.\n",
     "specifications/behavior/README.md": """# Behavior Specifications
 
-Refine the overall PRD (`requirements.project.prd`) into end-to-end business processes (Domain Flow) from a BDD perspective. Structure each `behavior/` spec around three parts:
+Refine the overall PRD (`requirements.project.prd`) into end-to-end business processes (Domain Flow) from a BDD perspective. Structure each `behavior/` spec around four parts:
 
-1. **Workflow & role handoffs**: who acts at each step, what changes, and who takes over next.
-2. **State-action matrix**: for each state, allowed actions by role, blocked actions, and the guided **next action** on screen.
-3. **Work-situation BDD scenarios (Given/When/Then)**: connected end-to-end user journeys rather than isolated feature checks.
+1. **Purpose & target users**: why this business process exists (1-3 lines) and who participates with what permissions (`all users`, `guest`, or canonical roles from the PRD/RBAC baseline).
+2. **Workflow & role handoffs**: who acts at each step, what changes, and who takes over next.
+3. **State-action matrix**: for each state, allowed actions by role, blocked actions, and the guided **next action** on screen.
+4. **Work-situation BDD scenarios (Given/When/Then)**: connected end-to-end user journeys rather than isolated feature checks.
 
 Avoid anti-patterns: do not split `REQ-*` items into 1:1 CRUD checklists or mix HTTP status codes (`403`, `409`, etc.) into `behavior/`—keep API error contracts in `interface/` and technical checks in `verification/`. Link adjacent flows via `references` so screens and processes stay cohesive.
 """,
