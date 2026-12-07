@@ -1,6 +1,6 @@
 # Coding Agent Integration
 
-agent-rosetta keeps one project-level workflow and exposes it through each coding agent's native instruction surface. The canonical workflow lives in .harness/; adapter files are short entry points, not independent copies of the methodology.
+agent-rosetta keeps one project-level workflow and exposes it through each coding agent's native instruction surface. Project constraints and domain context live in .harness/; the single Skill entry point and its detailed workflow references live under the agent skill directory. Adapter files are short entry points, not independent copies of the methodology.
 
 ## Supported project surfaces
 
