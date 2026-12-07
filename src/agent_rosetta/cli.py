@@ -10,6 +10,7 @@ from .core import (
 )
 from .init_project import initialize
 from .scanner import write_scan
+from .specs import build_graph, dependent_specs, write_graph
 from .tasks import create_task, format_task, get_task, list_tasks, next_task, update_task
 
 
@@ -55,6 +56,16 @@ def build_parser() -> argparse.ArgumentParser:
 
     scan = commands.add_parser("scan", help="Internal utility: scan statically observable Python code")
     scan.add_argument("--root", type=Path, default=Path.cwd())
+
+    spec = commands.add_parser("spec", help="Manage project specification graph")
+    spec_actions = spec.add_subparsers(dest="action", required=True)
+    spec_validate = spec_actions.add_parser("validate", help="Validate specification metadata and dependency DAG")
+    spec_validate.add_argument("--root", type=Path, default=Path.cwd())
+    spec_graph = spec_actions.add_parser("graph", help="Generate graph.json from Markdown frontmatter")
+    spec_graph.add_argument("--root", type=Path, default=Path.cwd())
+    spec_impact = spec_actions.add_parser("impact", help="List downstream specifications affected by a change")
+    spec_impact.add_argument("--id", required=True)
+    spec_impact.add_argument("--root", type=Path, default=Path.cwd())
 
     design = commands.add_parser("design", help="Internal utility: validate or approve task design")
     design_actions = design.add_subparsers(dest="action", required=True)
@@ -134,6 +145,26 @@ def main(argv: list[str] | None = None) -> int:
             for path in write_scan(root):
                 print(f"created {path.relative_to(root)}")
             return 0
+
+        if args.command == "spec":
+            root = root_path(args.root)
+            if args.action == "impact":
+                affected = dependent_specs(root, args.id)
+                print(f"Changed: {args.id}")
+                print("Downstream review required:")
+                for spec_id in affected:
+                    print(f"- {spec_id}")
+                if not affected:
+                    print("- (none)")
+                return 0
+            if args.action == "graph":
+                path, errors, warnings = write_graph(root)
+                result = report(errors, warnings)
+                if not errors:
+                    print(f"Generated: {path.relative_to(root)}")
+                return result
+            _, errors, warnings = build_graph(root)
+            return report(errors, warnings)
 
         if args.command == "design":
             root = root_path(args.root)
