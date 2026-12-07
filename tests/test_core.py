@@ -17,6 +17,17 @@ class CoreTests(unittest.TestCase):
             for legacy in ("01_specs", "01_domains", "02_generated", "03_work"):
                 self.assertFalse((root / ".harness" / legacy).exists())
 
+
+    def test_init_does_not_migrate_existing_legacy_artifacts(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            old_work = root / ".harness/03_work/old-task"
+            old_work.mkdir(parents=True)
+            (old_work / "design_spec.json").write_text('{"approval":{"status":"approved"}}', encoding="utf-8")
+            initialize(root)
+            self.assertTrue((old_work / "design_spec.json").is_file())
+            self.assertFalse((root / ".harness/work/old-task").exists())
+
     def test_init_preserves_user_owned_governance_file(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
