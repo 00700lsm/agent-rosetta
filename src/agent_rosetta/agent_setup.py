@@ -18,49 +18,43 @@ PROFILES = {"generic", "codex", "opencode", "claude", "cursor", "gemini", "copil
 
 SKILL = """---
 name: rosetta
-description: Preserve user intent while translating requirements into approved designs, implementation context, code changes, and verification evidence.
+description: Start and coordinate an intent-preserving development task. Use when the user asks to implement, fix, refactor, or change this project; invoke with /rosetta start.
 ---
 
-# agent-rosetta
+# /rosetta
 
-Use this skill for feature work, bug fixes, refactoring, and changes that may affect user-visible behavior.
+This skill is the single user-facing entry point for the agent-rosetta workflow.
 
-## Required workflow
+## Command
 
-Follow the project Development Rail in .harness/00_static/rail.md:
+- `/rosetta start` — start or continue a development task from the user's natural-language request.
 
-1. **Requirement** — preserve the user's request verbatim in the work folder's requirements.md. Do not replace it with a paraphrase.
-2. **Design** — translate the request into objectives and observable Given/When/Then scenarios. Identify branches, exceptions, dependencies, side effects, and unresolved questions. Separate facts, assumptions, and proposals.
-3. **Review** — validate the design structure with the CLI. Do not implement while a blocking question remains or before the design is explicitly approved.
-4. **Route** — inspect existing code and .harness/01_specs/ and .harness/01_domains/. Select only relevant files, symbols, contracts, and verification targets. Do not invent project facts.
-5. **Context** — create an impact_brief.json, validate it, and assemble context using the CLI. Treat generated scan output as observations, not requirements.
-6. **Implement** — make the smallest change that satisfies the approved behavior. Preserve unrelated user changes. Do not expand scope without recording the reason and obtaining approval when intent changes.
-7. **Verify** — run relevant tests and checks. Compare actual behavior with every approved scenario, including negative paths and regressions. Structural CLI validation is not proof of semantic correctness.
-8. **Record** — record decisions, assumptions, commands, results, failures, and remaining uncertainty in the work ledger.
+Do not ask the user to run the lower-level `rosetta scan`, `design`, `impact`, or `context` commands. The agent coordinates those operations internally when the local CLI is available.
 
-## Working rules
+## Start procedure
 
-- Ask one focused question when missing information changes business meaning, acceptance criteria, security, permissions, or causes an irreversible side effect. Do not ask about routine reversible implementation choices; choose the smallest safe option and record the assumption.
-- Never fabricate requirements, test results, approvals, source references, or runtime behavior.
-- Do not edit generated files under .harness/02_generated/ manually.
-- Do not claim a task is verified unless the relevant checks actually ran. Distinguish passed, failed, skipped, and blocked checks.
-- Keep the task's scope and exclusions visible. Avoid unrelated refactors.
-- Read relevant parts of .harness/00_static/, .harness/01_specs/, and .harness/01_domains/; do not load every document by default.
-- For documentation-only requests, do not modify application code.
-- If the CLI is unavailable, follow the same workflow manually and state which structural checks were not run.
+1. Read `.harness/00_static/rail.md` and the relevant project instructions.
+2. Load `references/start.md`. Load `references/bdd.md`, `references/sdd.md`, `references/ddd.md`, and `references/verify.md` when their subject is relevant.
+3. Preserve the user's original request in the task's `requirements.md`. Do not replace it with a paraphrase.
+4. Orchestrate Requirement → Design → Review → Route → Context → Implement → Verify → Record.
+5. Stop for user input only when a material ambiguity or explicit design approval is required. Do not implement a design that has not been approved.
+6. Report what changed, what was actually verified, and what remains unresolved.
 
-## CLI
+## Operating rules
 
-Run from the target project root:
+- Choose a stable, concise work ID. Reuse the active work item when the user is continuing it; do not create a new one for every message.
+- Ask one focused question when missing information changes business meaning, acceptance criteria, security, permissions, or causes an irreversible side effect. Otherwise choose the smallest safe option and record the assumption.
+- Never fabricate requirements, approvals, test results, source references, or runtime behavior.
+- Do not manually edit generated files under `.harness/02_generated/`.
+- Preserve unrelated user changes and keep implementation within the approved scope.
+- Distinguish structural validation from semantic correctness. Never claim verification unless the relevant checks actually ran.
+- If the CLI is unavailable, perform the workflow manually where possible and state which structural checks could not run.
 
-    uvx --from git+https://github.com/00700lsm/agent-rosetta.git rosetta --help
-    uvx --from git+https://github.com/00700lsm/agent-rosetta.git rosetta scan
-    uvx --from git+https://github.com/00700lsm/agent-rosetta.git rosetta design validate --work-id <work-id>
-    uvx --from git+https://github.com/00700lsm/agent-rosetta.git rosetta design approve --work-id <work-id> --by <reviewer>
-    uvx --from git+https://github.com/00700lsm/agent-rosetta.git rosetta impact validate --work-id <work-id>
-    uvx --from git+https://github.com/00700lsm/agent-rosetta.git rosetta context --work-id <work-id>
+## CLI boundary
 
-Use uv run rosetta ... when developing agent-rosetta itself after uv sync --extra dev.
+The CLI commands `scan`, `design validate/approve`, `impact validate`, and `context` are implementation utilities for the agent. Invoke them as needed; they are not a checklist for the user.
+
+Use `uvx --from git+https://github.com/00700lsm/agent-rosetta.git rosetta <command>` in a target project. When developing agent-rosetta itself, use `uv run rosetta <command>` after `uv sync --extra dev`.
 """
 
 AGENT_BLOCK = f"""{BEGIN}
@@ -179,16 +173,225 @@ def _merge_block(existing: str, block: str) -> str:
         return existing + separator + "\n" + block + "\n"
     return existing.replace(current, block, 1)
 
+REFERENCE_FILES = {
+    "start.md": """# Start — Orchestration
+
+## Purpose
+
+Run one coherent task from the user's request to recorded verification. The user should not need to coordinate the internal CLI commands.
+
+## 1. Requirement
+
+- Identify whether this is a new task or a continuation. Reuse the existing work item when the intent is continuous.
+- Preserve the user's request verbatim in `.harness/03_work/<work-id>/requirements.md`; retain relevant follow-up clarifications as dated/additional entries rather than silently rewriting the original.
+- Read only relevant static rules, technical specs, and domain flows. Treat absent information as unknown.
+
+## 2. Design
+
+- Convert the request into an outcome, scope, exclusions, constraints, and observable BDD scenarios.
+- Include normal, boundary, failure, permission, and regression paths where applicable.
+- Separate confirmed facts, assumptions, proposed decisions, and open questions.
+- Ask one focused question if an unresolved point changes business meaning, acceptance criteria, security, permissions, data loss, or irreversible side effects.
+- Create/update `design_spec.json`; run `rosetta design validate` when available. A structurally valid document is not proof that its meaning is correct.
+
+## 3. Review gate
+
+Present the design and unresolved decisions in plain language. Do not begin implementation until the user explicitly approves the design. After approval, record the approval through `rosetta design approve` when available. Never manufacture approval or approver identity; if the CLI requires an actor label and no identity is available, use a transparent role label such as `user` and explain that it records the approval role, not an authenticated identity.
+
+If the user requests a small, purely mechanical change and the project's rail explicitly permits a lightweight path, keep the design proportionate; do not silently skip a required approval gate.
+
+## 4. Route
+
+- Inspect current code, tests, interfaces, and relevant `.harness/01_specs/` and `.harness/01_domains/` entries.
+- Run `rosetta scan` when generated analysis is missing or stale and the scanner supports the language. Current static scanner coverage is Python AST only.
+- Treat scan output as observations, not requirements or proof of runtime behavior.
+- Select concrete targets, dependencies, contracts, exclusions, and verification commands.
+
+## 5. Context
+
+Create/update `impact_brief.json` with the selected scope and references. Run `rosetta impact validate` and `rosetta context` when available. Use the resulting manifest to understand what was included; do not assume it contains every relevant fact. If CLI tooling is unavailable, assemble the minimal context manually and record the limitation.
+
+## 6. Implement
+
+- Make the smallest change that satisfies the approved scenarios.
+- Preserve existing conventions and unrelated work.
+- Do not expand scope without explaining why and obtaining approval when the expansion changes intent.
+- Add or update tests that correspond to the approved scenarios.
+
+## 7. Verify
+
+Run relevant automated tests, static checks, and targeted runtime checks. Compare results against every approved scenario, including negative paths and regressions. Report passed, failed, skipped, and blocked checks separately. See `verify.md`.
+
+## 8. Record
+
+Append meaningful decisions, approvals, assumptions, implementation summary, commands, outcomes, failures, and remaining uncertainty to `ledger.jsonl`. Do not rewrite history to make a failed or skipped check look successful.
+
+## Completion report
+
+Summarize:
+- behavior delivered and files/areas changed;
+- approved scenarios and their verification status;
+- commands actually executed and results;
+- unresolved risks, assumptions, or follow-up work.
+""",
+    "bdd.md": """# BDD — Behavior Specification
+
+## Goal
+
+Describe externally observable behavior in the user's domain language before choosing implementation details.
+
+## Scenario format
+
+Use Given / When / Then:
+
+- **Given**: relevant initial state and preconditions.
+- **When**: user or system action.
+- **Then**: observable outcome, including persisted state or emitted side effects when relevant.
+
+Prefer one behavior per scenario. Use concrete examples and avoid implementation-specific assertions unless they are part of an explicit technical constraint.
+
+## Coverage prompts
+
+Consider:
+- successful and unsuccessful paths;
+- empty, missing, malformed, duplicate, and boundary inputs;
+- authorization and role differences;
+- state transitions and repeated requests;
+- external dependency failure and retry behavior;
+- concurrency or ordering where meaningful;
+- data persistence, rollback, and side effects;
+- compatibility and regression behavior.
+
+## Traceability
+
+Every material requirement should map to one or more scenarios. Every scenario should map to an implementation target and a verification method. Mark any unmapped item explicitly; do not invent coverage.
+
+## Uncertainty
+
+Label content as:
+- Confirmed — supported by user input or inspected project evidence.
+- Assumption — a reversible interpretation chosen to proceed.
+- Proposal — a design choice awaiting user approval.
+- Open question — cannot safely be resolved without user input.
+
+BDD scenarios are an executable-specification aid, not a guarantee that tests fully represent business intent.
+""",
+    "sdd.md": """# SDD — Design Specification
+
+## Purpose
+
+Translate approved behavior into a concise, reviewable design without prematurely committing to unnecessary implementation details.
+
+## Required sections
+
+1. Objective and non-goals
+2. Scope and exclusions
+3. BDD scenario references
+4. Relevant existing components and evidence
+5. Proposed behavior and component responsibilities
+6. Data and state changes
+7. Interfaces, contracts, and compatibility
+8. Failure handling and side effects
+9. Security and permission considerations
+10. Migration or rollout considerations, when applicable
+11. Verification plan
+12. Assumptions and unresolved decisions
+
+## Design rules
+
+- Prefer existing project patterns unless evidence shows they are unsuitable.
+- Distinguish current-state observations from proposed changes.
+- Record affected interfaces and consumers; do not assume a local change is isolated.
+- Keep design proportional to risk and scope.
+- Do not treat a generated symbol/dependency report as a complete architecture model.
+- Do not claim formal proof from structural validation.
+
+The design is a proposal until the user approves it. Changes to approved behavior require renewed review when they materially alter scope or outcomes.
+""",
+    "ddd.md": """# DDD — Domain and Flow Modeling
+
+## Purpose
+
+Preserve the meaning and relationships of the target product's domain independently from the sequence used to implement changes.
+
+## Domain Flow
+
+Describe how the product or business process should behave:
+- actors and responsibilities;
+- domain concepts and their meanings;
+- lifecycle/state transitions;
+- business rules and invariants;
+- events, commands, and observable outcomes;
+- relationships and dependencies between concepts;
+- exceptional and prohibited transitions.
+
+Use the vocabulary already established by the project. Identify synonyms or ambiguous terms rather than silently merging concepts.
+
+## Contracts
+
+Capture stable expectations between components or external parties:
+- inputs and outputs;
+- preconditions and postconditions;
+- invariants;
+- error behavior;
+- compatibility expectations;
+- mapping from domain behavior to code symbols, where evidence exists.
+
+## Boundaries
+
+- Domain Flow describes product behavior.
+- Development Rail describes the order and control of development work.
+- A knowledge graph records entities and relations; an ontology additionally formalizes concepts, categories, and constraints. Do not label a simple relation map as a formal ontology.
+- Model only what is useful and supported by evidence. Do not create abstractions for their own sake.
+
+When code and domain documentation disagree, report the discrepancy and seek a decision if it affects intended behavior.
+""",
+    "verify.md": """# Verification — Evidence and Limits
+
+## Verification layers
+
+1. **Structural** — required files, schemas, references, and artifact shape.
+2. **Static** — linting, type checks, dependency checks, and code analysis.
+3. **Unit** — isolated functions and domain rules.
+4. **Integration** — interactions between components, storage, and external services.
+5. **Behavioral** — each approved BDD scenario against actual behavior.
+6. **Regression** — existing behavior and compatibility not intended to change.
+
+Choose only layers relevant to the change, but explain important omissions.
+
+## Evidence rules
+
+- Execute commands; do not infer success from configuration or source inspection.
+- Capture exact commands, exit status, and meaningful output in the work ledger.
+- Distinguish PASS, FAIL, SKIPPED, and BLOCKED.
+- If a test cannot run due to environment or missing dependencies, report that limitation.
+- A passing test suite does not prove all business behavior is correct.
+- Structural validation, static scanning, and approval hashes are not semantic proof or authenticated signatures.
+- Do not claim coverage for scenarios that have no corresponding test or observed manual check.
+
+## Completion criteria
+
+A task is complete only when the approved scope is implemented, relevant verification has been run or explicitly marked blocked/skipped, and remaining uncertainty is visible to the user.
+"""
+}
+
+def _skill_tree() -> dict[str, str]:
+    return {
+        ".agents/skills/rosetta/SKILL.md": SKILL,
+        **{f".agents/skills/rosetta/references/{name}": content for name, content in REFERENCE_FILES.items()},
+    }
+
 def _desired(profiles: set[str]) -> tuple[dict[str, str], dict[str, str]]:
     files = {f".harness/{path}": content for path, content in HARNESS_FILES.items()}
-    files[".agents/skills/rosetta/SKILL.md"] = SKILL
+    skill_files = _skill_tree()
+    files.update(skill_files)
     if "claude" in profiles:
-        files[".claude/skills/rosetta/SKILL.md"] = SKILL
+        files.update({path.replace(".agents/skills/", ".claude/skills/"): content for path, content in skill_files.items()})
     if "cursor" in profiles:
         files[".cursor/rules/rosetta.mdc"] = CURSOR_RULE
-        files[".cursor/skills/rosetta/SKILL.md"] = SKILL
+        files.update({path.replace(".agents/skills/", ".cursor/skills/"): content for path, content in skill_files.items()})
     if "copilot" in profiles:
-        files[".github/skills/rosetta/SKILL.md"] = SKILL
+        files.update({path.replace(".agents/skills/", ".github/skills/"): content for path, content in skill_files.items()})
     blocks = {"AGENTS.md": AGENT_BLOCK}
     if "claude" in profiles:
         blocks["CLAUDE.md"] = CLAUDE_BLOCK
