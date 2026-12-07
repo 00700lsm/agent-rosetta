@@ -32,7 +32,7 @@ This skill is the single user-facing entry point for the agent-rosetta workflow.
 - `/rosetta next` — select the highest-priority active task and continue its next actionable step.
 - `/rosetta tasks` — list active tasks; include completed work when explicitly requested.
 
-Treat these as user-facing actions of one Skill, not separate workflows. Do not ask the user to run lower-level scan/design/impact/context commands. Use the local CLI task utilities to read or update persistent task metadata when available.
+Treat these as user-facing actions of one Skill, not separate workflows. Do not ask the user to run lower-level scan/spec/impact/context commands. Use the local CLI task utilities to read or update persistent task metadata when available.
 
 ## Command routing
 
@@ -49,8 +49,8 @@ Read the command argument after `/rosetta`:
 2. Load `references/start.md` and `references/verify.md`. Specifications are typed project artifacts; BDD is an optional behavior-specification technique, while SDD names the overall development approach.
 3. Determine whether this is a new task or continuation. Reuse the existing work item when the intent is continuous; do not create a new work ID for every follow-up.
 4. Create or update `.harness/work/<work-id>/task.json` through `rosetta task create/update`. Keep title, status, priority, next_action, and blocked_reason current. Preserve the original request in `requirements.md`.
-5. Orchestrate Requirement → Design → Review → Route → Context → Implement → Verify → Record. Update task status at phase transitions and after blockers or verification outcomes.
-6. Stop for user input only when a material ambiguity or explicit design approval is required. Do not implement a design that has not been approved.
+5. Orchestrate Requirement → Specifications → Review/Approval → Route → Context → Implement → Verify → Record. Update task status at phase transitions and after blockers or verification outcomes.
+6. Stop for user input only when a material ambiguity or explicit design approval is required. Do not implement selected specifications unless they and their transitive prerequisites have status: approved.
 7. Report what changed, current task state, next action, what was actually verified, and what remains unresolved.
 
 ## Operating rules
@@ -70,7 +70,7 @@ Read the command argument after `/rosetta`:
 
 ## CLI boundary
 
-The CLI commands `scan`, `spec validate/graph/impact`, `design validate/approve`, `impact validate`, and `context` are implementation utilities for the agent. Invoke them as needed; they are not a checklist for the user.
+The CLI commands `scan`, `spec validate/graph/impact`, `impact validate`, and `context` are implementation utilities for the agent. Invoke them as needed; they are not a checklist for the user.
 
 Use `uvx --from git+https://github.com/00700lsm/agent-rosetta.git rosetta <command>` in a target project. When developing agent-rosetta itself, use `uv run rosetta <command>` after `uv sync --extra dev`.
 """
@@ -243,7 +243,7 @@ IDs are stable and globally unique. depends_on lists prerequisites; graph direct
 
 Keep authoritative sources authoritative: link to migrations/DDL, OpenAPI definitions, package manifests, deployment files, and source code rather than duplicating volatile facts in Markdown.
 
-For compatibility with the current approval workflow, maintain the task's design_spec.json as a review snapshot until the specification approval model is fully migrated. Durable decisions belong in typed Markdown specifications; do not treat design_spec.json as the long-term specification store.
+Do not create design_spec.json. Typed Markdown specifications are the only normative design artifacts. Set status to approved only after explicit user review and approval.
 
 ## 3. Validate and review
 
