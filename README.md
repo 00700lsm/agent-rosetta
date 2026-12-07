@@ -9,7 +9,7 @@
 
 ### 사람의 의도를 코드까지 잃지 않고 전달하는 AI 코딩 하네스
 
-자연어 요구사항을 **검토 가능한 설계 명세**로 바꾸고,
+자연어 요구사항을 **검토 가능한 유형별 Markdown 명세**로 바꾸고,
 승인된 의도와 기존 시스템의 맥락을 바탕으로 구현 컨텍스트를 구성합니다.
 
 <br/>
@@ -38,7 +38,7 @@ agent-rosetta는 다음 과정을 둡니다.
 1. 사용자의 자연어 요구사항을 해석합니다.
 2. 업무 흐름과 예외 조건을 설계 명세로 정리합니다.
 3. 모호하거나 결정되지 않은 내용은 질문으로 남깁니다.
-4. 사용자가 설계를 승인한 뒤 구현 컨텍스트를 구성합니다.
+4. 사용자가 명세를 검토하고 `status: approved`로 승인한 뒤 구현 컨텍스트를 구성합니다.
 5. 구현 결과가 승인된 의도와 맞는지 검증할 근거를 남깁니다.
 
 > **핵심 목표:** 코드를 많이 생성하는 것이 아니라, 처음 의도와 최종 동작 사이의 의미 손실을 줄이는 것.
@@ -80,7 +80,7 @@ agent-rosetta는 다음 과정을 둡니다.
 
 사용자가 자연어로 작업을 설명하면 에이전트가 요구사항 정리 → 유형별 명세 작성 → 사용자 승인 → DAG 기반 영향 분석 → 컨텍스트 구성 → 구현 → 검증 → 기록을 이어서 진행합니다. 설계 승인처럼 사용자 판단이 필요한 지점에서만 멈춥니다. 후속 대화에서는 `/rosetta status`로 상태를 확인하고, `/rosetta next`로 다음 진행을 이어가며, `/rosetta tasks`로 활성 태스크를 조회할 수 있습니다.
 
-`scan`, `design validate/approve`, `impact validate`, `context`는 에이전트가 내부적으로 사용하는 CLI 유틸리티입니다. 사용자가 순서대로 직접 실행할 필요는 없습니다.
+`scan`, `spec validate/graph/impact`, `impact validate`, `context`는 에이전트가 내부적으로 사용하는 CLI 유틸리티입니다. 사용자가 순서대로 직접 실행할 필요는 없습니다.
 
 ## 🤖 에이전트 연동
 
@@ -98,14 +98,14 @@ agent-rosetta는 다음 과정을 둡니다.
 
 ## 🔄 작동 방식
 
-Requirement → Specifications → Review → Route → Context → Implement → Verify → Record
+Requirement → Specifications → Review/Approval → Route → Context → Implement → Verify → Record
 
 | 단계 | 역할 |
 |---|---|
 | 📝 **Requirement** | 사용자가 전달한 원본 요구사항 |
 | 🧠 **Specifications** | 요구사항·행위·데이터·인터페이스·기술·품질·검증 명세 |
 | 🧭 **Route** | DAG에서 선행 명세와 변경 영향 범위 선택 |
-| 📦 **Context** | 승인된 설계와 선택된 자료의 결정론적 구성 |
+| 📦 **Context** | 승인된 명세와 선행 명세의 결정론적 구성 |
 | 🛠️ **Implement** | 구성된 컨텍스트를 바탕으로 코드 구현 |
 | 🧪 **Verify** | 구조·참조 확인 및 의도와 동작 비교 |
 | 📚 **Record** | 승인·실행·검증 이력 |
@@ -189,7 +189,7 @@ CLI 캐시 갱신과 프로젝트 내부 파일 갱신은 별개입니다. 먼�
 | rosetta scan (내부) | Python AST 기반 정적 정보 추출 |\n| rosetta spec validate/graph/impact (내부) | 명세 메타데이터·참조·DAG 검증, 그래프 생성, 하위 영향 명세 조회 |
 | rosetta design validate/approve (내부) | 설계 구조 검증 및 명시적 승인 |
 | rosetta impact validate (내부) | 영향 분석 참조 검증 |
-| rosetta context (내부) | 승인된 설계 기반 컨텍스트 구성 |\n| rosetta status / tasks / next | 현재 상태, 활성 태스크, 다음 진행 조회 |\n| rosetta task create/update | 태스크 상태·우선순위·다음 행동·차단 사유 관리 |
+| rosetta context (내부) | 승인된 명세와 선행 명세 기반 컨텍스트 구성 |\n| rosetta status / tasks / next | 현재 상태, 활성 태스크, 다음 진행 조회 |\n| rosetta task create/update | 태스크 상태·우선순위·다음 행동·차단 사유 관리 |
 
 ## ⚠️ 검증의 한계
 
