@@ -25,23 +25,32 @@ description: Start and coordinate an intent-preserving development task. Use whe
 
 This skill is the single user-facing entry point for the agent-rosetta workflow.
 
-## Command
+## Commands
 
-- `/rosetta start` — start or continue a development task from the user's natural-language request.
+- `/rosetta start` — create or continue a development task from the user's request.
+- `/rosetta status` — show active tasks, current phase, blockers, and next actions.
+- `/rosetta next` — select the highest-priority active task and continue its next actionable step.
+- `/rosetta tasks` — list active tasks; include completed work when explicitly requested.
 
-Do not ask the user to run the lower-level `rosetta scan`, `design`, `impact`, or `context` commands. The agent coordinates those operations internally when the local CLI is available.
+Treat these as user-facing actions of one Skill, not separate workflows. Do not ask the user to run lower-level scan/design/impact/context commands. Use the local CLI task utilities to read or update persistent task metadata when available.
 
 ## Start procedure
 
 1. Read `.harness/00_static/rail.md` and the relevant project instructions.
-2. Load `references/start.md`. Load `references/bdd.md`, `references/sdd.md`, `references/ddd.md`, and `references/verify.md` when their subject is relevant.
-3. Preserve the user's original request in the task's `requirements.md`. Do not replace it with a paraphrase.
-4. Orchestrate Requirement → Design → Review → Route → Context → Implement → Verify → Record.
-5. Stop for user input only when a material ambiguity or explicit design approval is required. Do not implement a design that has not been approved.
-6. Report what changed, what was actually verified, and what remains unresolved.
+2. Load `references/start.md`; load BDD/SDD/DDD/verification references when relevant.
+3. Determine whether this is a new task or continuation. Reuse the existing work item when the intent is continuous; do not create a new work ID for every follow-up.
+4. Create or update `.harness/03_work/<work-id>/task.json` through `rosetta task create/update`. Keep title, status, priority, next_action, and blocked_reason current. Preserve the original request in `requirements.md`.
+5. Orchestrate Requirement → Design → Review → Route → Context → Implement → Verify → Record. Update task status at phase transitions and after blockers or verification outcomes.
+6. Stop for user input only when a material ambiguity or explicit design approval is required. Do not implement a design that has not been approved.
+7. Report what changed, current task state, next action, what was actually verified, and what remains unresolved.
 
 ## Operating rules
 
+- `status`: run `rosetta status` and explain current phase, blockers, and next action. Do not modify task state.
+- `next`: run `rosetta next`, inspect the selected task's artifacts and repository state, then continue only if the next action is clear and authorized.
+- `tasks`: run `rosetta tasks`; show active tasks by priority and state. Include closed tasks only when asked.
+- After a meaningful phase transition, update task metadata with `rosetta task update`. Use `blocked` with a concrete `--blocked-reason` when progress depends on user input or an external condition. Clear the blocker when unblocked.
+- Mark `completed` only after implementation and relevant verification are finished; otherwise use `verifying`, `blocked`, or `in_progress` accurately.
 - Choose a stable, concise work ID. Reuse the active work item when the user is continuing it; do not create a new one for every message.
 - Ask one focused question when missing information changes business meaning, acceptance criteria, security, permissions, or causes an irreversible side effect. Otherwise choose the smallest safe option and record the assumption.
 - Never fabricate requirements, approvals, test results, source references, or runtime behavior.
