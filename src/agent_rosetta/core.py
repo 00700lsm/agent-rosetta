@@ -77,6 +77,10 @@ def validate_impact(root: Path, work_id: str) -> tuple[list[str], list[str]]:
         return [str(exc)], warnings
     if impact.get("schema_version") != "1.0" or impact.get("work_id") != work_id:
         errors.append("impact schema_version/work_id is invalid")
+    allowed_fields = {"schema_version", "work_id", "spec_ids", "targets", "excluded", "code_revision"}
+    unknown_fields = set(impact) - allowed_fields
+    if unknown_fields:
+        errors.append("Unsupported impact brief field(s): " + ", ".join(sorted(unknown_fields)))
     spec_ids = impact.get("spec_ids")
     if not isinstance(spec_ids, list) or not spec_ids or any(not isinstance(item, str) for item in spec_ids):
         errors.append("spec_ids must be a non-empty array of specification IDs")
