@@ -220,8 +220,11 @@ Statuses: planned, designing, awaiting_approval, ready, in_progress, blocked, ve
 Refine the overall PRD (`requirements.project.prd`) into two complementary layers so features stay grounded in a cohesive user/business process instead of becoming fragmented screens or isolated functions:
 
 1. **Business process first (`behavior/`, BDD perspective)**:
-   - Refine each core process from `requirements.project.prd` directly into an end-to-end domain flow: entry point, actor goals, step-by-step screen/action transitions, next actions, and exception/recovery paths.
-   - Use BDD scenarios (Given/When/Then) or state-transition flows to make observable process continuity explicit.
+   - Refine each core process from `requirements.project.prd` directly into an end-to-end business workflow using three mandatory sections:
+     1. **Step-by-step workflow & role handoffs**: who starts, what they do, who takes over next, and where the process ends.
+     2. **State-action matrix**: for each business state, what each role can do, what is blocked, and **what next action the UI/system should guide the user toward** (prevents cluttered screens where users do not know what to do next).
+     3. **Work-situation BDD scenarios (Given/When/Then)**: describe connected real-world work journeys across steps and roles.
+   - **Anti-patterns to avoid in `behavior/`**: Do **not** turn `REQ-01, REQ-02...` into isolated 1:1 CRUD/button test cases, and do **not** mix low-level HTTP/API status codes (e.g., `403`, `409`) into `behavior/`—put API error contracts in `interface/` and technical test cases in `verification/`.
    - Do **not** create a 1:1 `requirements.<domain>.<feature>` file for every `behavior` by default; only split out a feature-level `requirements.*` spec when a complex policy/regulation or shared requirement is depended on by multiple flows.
 2. **Supporting typed specifications separately (only what the task needs)**:
    - `requirements/`: outcomes, scope, exclusions, constraints, acceptance obligations

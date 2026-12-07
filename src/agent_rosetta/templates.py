@@ -50,7 +50,16 @@ Authoring rhythm:
 The actual schema, deployment configuration, and source code remain authoritative where applicable. Markdown should state rules and link to those sources rather than duplicate volatile details.
 """,
     "specifications/requirements/README.md": "# Requirements Specifications\n\nKeep the project-wide master PRD in `prd.md` (`id: requirements.project.prd`) for overall goals, actors, scope, and the core business process map. Do not create 1:1 feature requirement files by default—refine normal features directly into `behavior/` BDD flows, and add a separate `requirements.*` spec only for complex standalone policies or shared requirements. Include a brief `## History` section when revised.\n",
-    "specifications/behavior/README.md": "# Behavior Specifications\n\nRefine the overall PRD (`requirements.project.prd`) into end-to-end business processes (Domain Flow) from a BDD perspective: entry point, step-by-step user/system transitions, next actions, and exception paths (Given/When/Then or flow tables). Link adjacent flows via `references` so screens and processes stay cohesive.\n",
+    "specifications/behavior/README.md": """# Behavior Specifications
+
+Refine the overall PRD (`requirements.project.prd`) into end-to-end business processes (Domain Flow) from a BDD perspective. Structure each `behavior/` spec around three parts:
+
+1. **Workflow & role handoffs**: who acts at each step, what changes, and who takes over next.
+2. **State-action matrix**: for each state, allowed actions by role, blocked actions, and the guided **next action** on screen.
+3. **Work-situation BDD scenarios (Given/When/Then)**: connected end-to-end user journeys rather than isolated feature checks.
+
+Avoid anti-patterns: do not split `REQ-*` items into 1:1 CRUD checklists or mix HTTP status codes (`403`, `409`, etc.) into `behavior/`—keep API error contracts in `interface/` and technical checks in `verification/`. Link adjacent flows via `references` so screens and processes stay cohesive.
+""",
     "specifications/data/README.md": "# Data Specifications\n\nKeep the project-wide database overview in `schema.md` (`id: data.project.schema`): DB engine, core entity/table map, migration strategy (e.g., Flyway, Liquibase, Alembic, Prisma, raw SQL), and query conventions (ORM, query builder, SQL). Add domain-specific data specs as needed and link to authoritative migrations or DDL.\n",
     "specifications/interface/README.md": "# Interface Specifications\n\nDefine API, event, integration, compatibility, error, and versioning contracts.\n",
     "specifications/technical/README.md": "# Technical Specifications\n\nKeep the project-wide baseline stack in `stack.md` (`id: technical.project.stack`): language, runtime, framework, module structure, and build/test tooling. Add component or runtime constraint specs as needed.\n",
