@@ -47,7 +47,7 @@ Read the command argument after `/rosetta`:
 
 1. Read `.harness/governance/principles.md` and the relevant project instructions.
 2. Load `references/start.md` and `references/verify.md`. Start from the end-to-end business process (BDD perspective) so screens and steps stay cohesive, while authoring separate typed specifications (`requirements`, `data`, `interface`, `technical`, `quality`, `verification`) and keeping decision history.
-3. If foundational project specs (`technical/`, `data/`) are not defined yet, inspect the repo and confirm the baseline tech stack, DB/query conventions, and migration strategy (e.g., Flyway, Alembic, Prisma) before feature design.
+3. If project-wide baseline specs (`requirements.project.prd`, `technical.project.stack`, `data.project.schema`) are not defined yet, capture the overall PRD / requirements first, inspect the repo, and confirm the baseline tech stack, overall DB schema map, query conventions, and migration strategy (e.g., Flyway, Alembic, Prisma) before refining features into BDD flows.
 4. Determine whether this is a new task or continuation. Reuse the existing work item when the intent is continuous; do not create a new work ID for every follow-up.
 5. Create or update `.harness/work/<work-id>/task.json` through `rosetta task create/update`. Keep title, status, priority, next_action, and blocked_reason current. Preserve the original request in `requirements.md`.
 6. Orchestrate Requirement → Baseline Check → Business Process (BDD) & Typed Specifications → Review/Approval → Route → Context → Implement → Verify → Record. Update task status at phase transitions and after blockers or verification outcomes.
@@ -208,17 +208,19 @@ Statuses: planned, designing, awaiting_approval, ready, in_progress, blocked, ve
 - Preserve the user's request in the active work directory's requirements.md.
 - Identify outcomes, scope, exclusions, constraints, actors, and unresolved questions.
 - Separate confirmed facts, assumptions, proposals, and open questions.
-- **Initial baseline check**: If foundational specifications under `.harness/specifications/technical/` or `.harness/specifications/data/` are not yet defined, inspect existing manifests, config, migration folders, and source code first, then ask the user for anything unconfirmed before designing features:
-  - Tech stack (`technical/`): language, runtime, framework, architecture/module conventions, build & test tooling.
-  - Data & migration (`data/`): database engine, schema ownership, query style (ORM, query builder, raw SQL), and migration strategy (e.g., Flyway, Liquibase, Alembic, Prisma, SQL scripts).
+- **Project-wide baseline check**: Maintain three project-level master specifications when starting a repository (or update them when overall scope/architecture changes). If they do not exist yet, capture the user's PRD first, inspect existing manifests, config, migration folders, and source code, then ask the user for anything unconfirmed before designing features:
+  - Overall PRD (`requirements.project.prd` at `.harness/specifications/requirements/prd.md`): product goals, actors/roles, overall scope & exclusions, and the master map of core business processes.
+  - Tech stack (`technical.project.stack` at `.harness/specifications/technical/stack.md`): language, runtime, framework, architecture/module conventions, build & test tooling.
+  - Overall DB & migration (`data.project.schema` at `.harness/specifications/data/schema.md`): database engine, core entity/table map, schema ownership, query style (ORM, query builder, raw SQL), and migration strategy (e.g., Flyway, Liquibase, Alembic, Prisma, SQL scripts), linking to authoritative DDL/migrations.
+- Keep task-specific raw requests in `.harness/work/<work-id>/requirements.md` while keeping the project-wide PRD authoritative in `requirements.project.prd`.
 - Ask one focused question when ambiguity changes business meaning, security, permissions, data integrity, compatibility, or irreversible side effects.
 
-## 2. Define business process (BDD) & typed specifications
+## 2. Refine PRD into business process (BDD) & typed specifications
 
-Author specifications in two complementary parts so features stay grounded in a cohesive user/business process instead of becoming fragmented screens or isolated functions:
+Refine the overall PRD (`requirements.project.prd`) into two complementary layers so features stay grounded in a cohesive user/business process instead of becoming fragmented screens or isolated functions:
 
 1. **Business process first (`behavior/`, BDD perspective)**:
-   - Map the end-to-end domain flow first: entry point, actor goals, step-by-step screen/action transitions, next actions, and exception/recovery paths.
+   - Refine each core process from `requirements.project.prd` into an end-to-end domain flow: entry point, actor goals, step-by-step screen/action transitions, next actions, and exception/recovery paths.
    - Use BDD scenarios (Given/When/Then) or state-transition flows to make observable process continuity explicit.
 2. **Supporting typed specifications separately (only what the task needs)**:
    - `requirements/`: outcomes, scope, exclusions, constraints, acceptance obligations
@@ -246,7 +248,7 @@ verifies: []
 ```
 
 - IDs are stable and globally unique.
-- `depends_on` lists strict upstream prerequisites (DAG, approval-gated, assembled in topological order).
+- `depends_on` lists strict upstream prerequisites (DAG, approval-gated, assembled in topological order). Avoid pointing every feature directly at a large master PRD via `depends_on` if it would cause unnecessary approval lockouts; prefer domain-level requirements for `depends_on` and link `requirements.project.prd` or `data.project.schema` via `references` (or use `--max-depth` when summarizing ancestors).
 - `references` links adjacent business processes, shared UX/navigation flows, or cross-cutting rules (cycles allowed, non-blocking, included as 1-hop reference context by default).
 - `implements` and `verifies` express realization and verification traceability and participate in reverse impact analysis.
 - **Revision history**: Include a concise `## History` section at the bottom of each specification recording date/version, what changed, why, and the related `work_id` whenever a spec is created or revised. Keep `.harness/work/<work-id>/ledger.jsonl` as the append-only execution and approval log.
