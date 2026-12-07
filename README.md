@@ -119,18 +119,21 @@ scan은 별도의 개발 단계가 아닙니다. Design, Route, Context, Verify�
 
 두 흐름은 서로 다른 문제를 다룹니다.
 
-## 🗂️ 프로젝트 구조
+## 🗂️ 설치 후 대상 프로젝트 구조
 
     project/
     ├── AGENTS.md
     ├── CLAUDE.md
     ├── GEMINI.md
     ├── .github/copilot-instructions.md
-    ├── .agents/skills/rosetta/SKILL.md
-    ├── .claude/skills/rosetta/SKILL.md
+    ├── .agents/skills/rosetta/
+    │   ├── SKILL.md
+    │   └── references/             # start, BDD, SDD, DDD, verify
+    ├── .claude/skills/rosetta/
+    │   └── references/             # Claude 선택 시 설치
     ├── .cursor/
     │   ├── rules/rosetta.mdc
-    │   └── skills/rosetta/SKILL.md
+    │   └── skills/rosetta/         # Cursor 선택 시 Skill과 references 설치
     └── .harness/
         ├── agent-install.json
         ├── 00_static/
@@ -138,6 +141,31 @@ scan은 별도의 개발 단계가 아닙니다. Design, Route, Context, Verify�
         ├── 01_domains/
         ├── 02_generated/
         └── 03_work/
+            └── <work-id>/
+                ├── task.json
+                ├── requirements.md
+                ├── design_spec.json
+                ├── impact_brief.json
+                ├── context_manifest.json
+                └── ledger.jsonl
+
+## 📁 agent-rosetta 저장소 구조
+
+저장소 자체는 Python CLI 패키지이며, 위 구조는 `rosetta init` 실행 후 대상 프로젝트에 생성되는 구조입니다.
+
+    agent-rosetta/
+    ├── src/agent_rosetta/
+    │   ├── cli.py              # CLI 진입점과 명령 라우팅
+    │   ├── core.py             # 설계·영향·컨텍스트 검증과 기록
+    │   ├── tasks.py            # 태스크 상태와 다음 행동 관리
+    │   ├── scanner.py          # 정적 코드 분석
+    │   ├── agent_setup.py      # Skill 및 에이전트 어댑터 설치·갱신
+    │   ├── templates.py        # .harness 기본 문서
+    │   └── init_project.py    # 대상 프로젝트 초기화
+    ├── tests/                  # 단위·설치·태스크 테스트
+    ├── docs/                   # 설계 및 연동 문서
+    ├── README.md
+    └── pyproject.toml
 
 ## 🔁 업데이트
 
