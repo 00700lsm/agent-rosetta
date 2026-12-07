@@ -33,15 +33,15 @@ After initialization, start work from the coding agent with:
 
     /rosetta start
 
-Describe the task naturally after invoking the Skill. The agent owns the workflow: it captures the requirement, drafts BDD-backed design, asks for approval when required, routes the change, assembles context, implements, verifies, and records the result.
+Describe the task naturally after invoking the Skill. The agent owns the workflow: it captures the requirement, drafts BDD-backed design, asks for approval when required, routes the change, assembles context, implements, verifies, and records the result. Continue with `/rosetta status` to inspect current work, `/rosetta next` to resume the highest-priority actionable task, or `/rosetta tasks` to list active work.
 
-The following CLI commands are internal utilities for the Skill, not a user checklist:
+The following CLI commands are internal utilities for the Skill, not a user checklist. Task-state commands are also available to the Skill for persistent status and continuation:
 
 - `rosetta scan`
 - `rosetta design validate --work-id <work-id>`
 - `rosetta design approve --work-id <work-id> --by <actor>`
 - `rosetta impact validate --work-id <work-id>`
-- `rosetta context --work-id <work-id>`
+- `rosetta context --work-id <work-id>`\n- `rosetta status [--work-id <work-id>]`\n- `rosetta tasks [--all]`\n- `rosetta next [--work-id <work-id>]`\n- `rosetta task create/update ...`
 
 The agent invokes them when available. If the host does not support Skill slash commands or automatic discovery, explicitly ask it to read `.agents/skills/rosetta/SKILL.md` and execute the `start` procedure. Host support varies; the installed Skill is an instruction package, not an execution runtime.
 
@@ -81,7 +81,7 @@ For local development of agent-rosetta itself:
     uv run pytest -q
     uv run rosetta --help
 
-## Update safety
+## Task state and continuity\n\nEach work item stores a `task.json` snapshot containing status, priority, next action, and optional blocker reason. The `ledger.jsonl` remains the append-only event history. Supported states are `planned`, `designing`, `awaiting_approval`, `ready`, `in_progress`, `blocked`, `verifying`, `completed`, and `cancelled`. Existing work folders without task metadata receive a provisional status inferred from their artifacts until resumed.\n\nThe Skill updates task metadata at meaningful phase transitions. `status` is read-only; `next` suggests the highest-priority active task but does not silently authorize a scope change. `completed` is reserved for tasks whose approved scope and relevant verification are finished.\n\n## Update safety
 
 The installer records hashes in .harness/agent-install.json.
 
