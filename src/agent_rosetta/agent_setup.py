@@ -45,10 +45,10 @@ Read the command argument after `/rosetta`:
 
 ## Start procedure
 
-1. Read `.harness/00_static/rail.md` and the relevant project instructions.
+1. Read `.harness/governance/principles.md` and the relevant project instructions.
 2. Load `references/start.md` and `references/verify.md`. Specifications are typed project artifacts; BDD is an optional behavior-specification technique, while SDD names the overall development approach.
 3. Determine whether this is a new task or continuation. Reuse the existing work item when the intent is continuous; do not create a new work ID for every follow-up.
-4. Create or update `.harness/03_work/<work-id>/task.json` through `rosetta task create/update`. Keep title, status, priority, next_action, and blocked_reason current. Preserve the original request in `requirements.md`.
+4. Create or update `.harness/work/<work-id>/task.json` through `rosetta task create/update`. Keep title, status, priority, next_action, and blocked_reason current. Preserve the original request in `requirements.md`.
 5. Orchestrate Requirement → Design → Review → Route → Context → Implement → Verify → Record. Update task status at phase transitions and after blockers or verification outcomes.
 6. Stop for user input only when a material ambiguity or explicit design approval is required. Do not implement a design that has not been approved.
 7. Report what changed, current task state, next action, what was actually verified, and what remains unresolved.
@@ -63,7 +63,7 @@ Read the command argument after `/rosetta`:
 - Choose a stable, concise work ID. Reuse the active work item when the user is continuing it; do not create a new one for every message.
 - Ask one focused question when missing information changes business meaning, acceptance criteria, security, permissions, or causes an irreversible side effect. Otherwise choose the smallest safe option and record the assumption.
 - Never fabricate requirements, approvals, test results, source references, or runtime behavior.
-- Do not manually edit generated files under `.harness/02_generated/`.
+- Do not manually edit generated files under `.harness/generated/`.
 - Preserve unrelated user changes and keep implementation within the approved scope.
 - Distinguish structural validation from semantic correctness. Never claim verification unless the relevant checks actually ran.
 - If the CLI is unavailable, perform the workflow manually where possible and state which structural checks could not run.
