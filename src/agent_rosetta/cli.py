@@ -4,6 +4,7 @@ import argparse
 import sys
 from pathlib import Path
 
+from .agent_setup import install_agents, update_agents
 from .core import (
     approve_design, assemble_context, root_path, validate_design, validate_impact,
 )
@@ -24,13 +25,32 @@ def report(errors: list[str], warnings: list[str]) -> int:
     return 0
 
 
+def _print_install_result(result: dict) -> None:
+    for item in result["actions"]:
+        if item["action"] != "CURRENT":
+            print(f"[{item['action']}] {item['path']}: {item['reason']}")
+    print(
+        f"{'계획' if result['dry_run'] else '적용'} 완료: "
+        f"{result['installed']}개 설치/갱신, {result['conflicts']}개 충돌"
+    )
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="rosetta", description="Intent-preserving AI coding harness")
     commands = parser.add_subparsers(dest="command", required=True)
 
-    init = commands.add_parser("init", help="Initialize .harness in a project")
+    init = commands.add_parser("init", help="Initialize .harness and coding-agent instructions in a project")
     init.add_argument("path", nargs="?", type=Path, default=Path.cwd())
     init.add_argument("--here", action="store_true", help="Initialize current directory")
+    init.add_argument(
+        "--agents", default="all",
+        help="Comma-separated profiles: generic,codex,opencode,claude,cursor,gemini,copilot (default: all)",
+    )
+
+    update = commands.add_parser("update", help="Safely update project-local harness and agent files")
+    update.add_argument("--root", type=Path, default=Path.cwd(), help="Target project root")
+    update.add_argument("--agents", help="Override installed agent profiles (comma-separated)")
+    update.add_argument("--dry-run", action="store_true", help="Preview without writing files")
 
     scan = commands.add_parser("scan", help="Scan statically observable Python code")
     scan.add_argument("--root", type=Path, default=Path.cwd())
@@ -66,10 +86,18 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "init":
             target = Path.cwd() if args.here else args.path
             root, statuses = initialize(target)
-            print(root)
             for status in statuses:
                 print(status)
-            return 0
+            result = install_agents(root, args.agents)
+            _print_install_result(result)
+            print(f"Initialized project: {root}")
+            print("The target application does not gain an agent-rosetta runtime dependency.")
+            return 1 if result["conflicts"] else 0
+
+        if args.command == "update":
+            result = update_agents(root_path(args.root), args.agents, dry_run=args.dry_run)
+            _print_install_result(result)
+            return 1 if result["conflicts"] else 0
 
         if args.command == "scan":
             root = root_path(args.root)
@@ -104,7 +132,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"prefix_hash: {manifest['prefix_hash']}", file=sys.stderr)
             return 0
 
-    except (ValueError, OSError) as exc:
+    except (ValueError, OSError, UnicodeError) as exc:
         print(f"rosetta: {exc}", file=sys.stderr)
         return 1
     return 2
