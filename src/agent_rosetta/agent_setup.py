@@ -244,9 +244,12 @@ def install_agents(root: Path, profiles: str | list[str] | None = None, *, dry_r
             else:
                 actions.append({"path": relative, "action": "CONFLICT", "reason": "user-edited managed file preserved"})
         else:
-            actions.append({"path": relative, "action": "INSTALL", "reason": "new managed file"})
-            writes[relative] = desired
-            next_files[relative] = wanted
+            if relative in state["files"]:
+                actions.append({"path": relative, "action": "ABSENT", "reason": "previously managed file was removed; deletion preserved"})
+            else:
+                actions.append({"path": relative, "action": "INSTALL", "reason": "new managed file"})
+                writes[relative] = desired
+                next_files[relative] = wanted
 
     for relative, desired_block in blocks.items():
         target = _safe_target(root, relative)
@@ -262,10 +265,13 @@ def install_agents(root: Path, profiles: str | list[str] | None = None, *, dry_r
                 actions.append({"path": relative, "action": "CONFLICT", "reason": str(exc)})
                 continue
             if current_block is None:
-                updated = _merge_block(content, desired_block)
-                actions.append({"path": relative, "action": "INSTALL", "reason": "managed block appended; existing content preserved"})
-                writes[relative] = updated
-                next_blocks[relative] = wanted
+                if relative in state["blocks"]:
+                    actions.append({"path": relative, "action": "ABSENT", "reason": "previously managed block was removed; deletion preserved"})
+                else:
+                    updated = _merge_block(content, desired_block)
+                    actions.append({"path": relative, "action": "INSTALL", "reason": "managed block appended; existing content preserved"})
+                    writes[relative] = updated
+                    next_blocks[relative] = wanted
             elif _digest(current_block) == wanted:
                 actions.append({"path": relative, "action": "CURRENT", "reason": "managed block already current"})
                 next_blocks[relative] = wanted
@@ -276,9 +282,12 @@ def install_agents(root: Path, profiles: str | list[str] | None = None, *, dry_r
             else:
                 actions.append({"path": relative, "action": "CONFLICT", "reason": "managed block was edited; preserved"})
         else:
-            actions.append({"path": relative, "action": "INSTALL", "reason": "new instruction file"})
-            writes[relative] = desired_block + "\n"
-            next_blocks[relative] = wanted
+            if relative in state["blocks"]:
+                actions.append({"path": relative, "action": "ABSENT", "reason": "previously managed instruction file was removed; deletion preserved"})
+            else:
+                actions.append({"path": relative, "action": "INSTALL", "reason": "new instruction file"})
+                writes[relative] = desired_block + "\n"
+                next_blocks[relative] = wanted
 
     if not dry_run:
         for relative, content in writes.items():
