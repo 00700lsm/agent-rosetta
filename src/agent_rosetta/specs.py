@@ -57,9 +57,9 @@ def collect_specs(root: Path) -> tuple[dict[str, dict[str, Any]], list[str]]:
         if spec_id in nodes:
             errors.append(f"Duplicate specification id: {spec_id} ({nodes[spec_id]['path']}, {rel})")
             continue
-        if spec_type not in SPEC_TYPES:
+        if not isinstance(spec_type, str) or spec_type not in SPEC_TYPES:
             errors.append(f"{rel}: unsupported type {spec_type!r}")
-        if status not in SPEC_STATUSES:
+        if not isinstance(status, str) or status not in SPEC_STATUSES:
             errors.append(f"{rel}: unsupported status {status!r}")
         version = metadata.get("version", 1)
         if not isinstance(version, (str, int)) or isinstance(version, bool):
