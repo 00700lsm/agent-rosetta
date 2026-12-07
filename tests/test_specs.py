@@ -17,11 +17,11 @@ class SpecificationGraphTests(unittest.TestCase):
             f"id: {spec_id}\n"
             f"type: {spec_type}\n"
             "status: approved\n"
-            "version: 1\n"
-            (f"depends_on:\n{refs}\n" if refs else "depends_on: []\n")
-            "references: []\n"
-            "implements: []\n"
-            "verifies: []\n"
+            "version: 1\n" +
+            (f"depends_on:\n{refs}\n" if refs else "depends_on: []\n") +
+            "references: []\n" +
+            "implements: []\n" +
+            "verifies: []\n" +
             "---\n\n# " + spec_id + "\n",
             encoding="utf-8",
         )
