@@ -148,7 +148,6 @@ scan은 별도의 개발 단계가 아닙니다. Design, Route, Context, Verify�
             └── <work-id>/
                 ├── task.json
                 ├── requirements.md
-                ├── design_spec.json # transitional approval snapshot
                 ├── impact_brief.json
                 ├── context_manifest.json
                 └── ledger.jsonl
@@ -187,7 +186,6 @@ CLI 캐시 갱신과 프로젝트 내부 파일 갱신은 별개입니다. 먼�
 | rosetta init | .harness/와 에이전트 지침/Skill 설치 |
 | rosetta update | 설치 해시를 기반으로 안전한 관리 파일 갱신 |
 | rosetta scan (내부) | Python AST 기반 정적 정보 추출 |\n| rosetta spec validate/graph/impact (내부) | 명세 메타데이터·참조·DAG 검증, 그래프 생성, 하위 영향 명세 조회 |
-| rosetta design validate/approve (내부) | 설계 구조 검증 및 명시적 승인 |
 | rosetta impact validate (내부) | 영향 분석 참조 검증 |
 | rosetta context (내부) | 승인된 명세와 선행 명세 기반 컨텍스트 구성 |\n| rosetta status / tasks / next | 현재 상태, 활성 태스크, 다음 진행 조회 |\n| rosetta task create/update | 태스크 상태·우선순위·다음 행동·차단 사유 관리 |
 
