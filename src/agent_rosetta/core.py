@@ -227,7 +227,8 @@ def validate_impact(root: Path, work_id: str) -> tuple[list[str], list[str]]:
 
     allowed = {"symbols.json", "deps.json", "interfaces.json"}
     for name in generated if isinstance(generated, list) else []:
-        if name not in allowed or not (harness(root) / "02_generated" / name).is_file():
+        candidates = (harness(root) / "generated" / name, harness(root) / "02_generated" / name)
+        if name not in allowed or not any(path.is_file() for path in candidates):
             errors.append(f"Missing or unsupported generated artifact: {name}")
     targets, excluded = impact.get("targets", []), impact.get("excluded", [])
     if isinstance(targets, list) and isinstance(excluded, list):
@@ -272,8 +273,13 @@ def assemble_context(root: Path, work_id: str, token_budget: int | None = None) 
     for name in sorted(impact.get("domains", [])):
         domain = base / "01_domains" / name
         domains.extend(p for p in (domain / "flow.md", domain / "contracts.yaml") if p.is_file())
-    generated = [base / "02_generated" / x for x in sorted(impact.get("generated", []))]
-    generated.extend(base / "generated" / x for x in sorted(impact.get("generated", [])))
+    generated = []
+    for name in sorted(impact.get("generated", [])):
+        current = base / "generated" / name
+        legacy = base / "02_generated" / name
+        selected = current if current.is_file() else legacy
+        if selected.is_file():
+            generated.append(selected)
     task = [work / x for x in ("requirements.md", "design_spec.json", "impact_brief.json") if (work / x).is_file()]
     groups = [static, specs, domains, generated, task]
     parts: list[str] = []
