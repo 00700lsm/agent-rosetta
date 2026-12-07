@@ -50,6 +50,6 @@ The actual schema, deployment configuration, and source code remain authoritativ
     "specifications/quality/README.md": "# Quality Specifications\n\nDefine measurable security, performance, reliability, accessibility, observability, and operational requirements.\n",
     "specifications/verification/README.md": "# Verification Specifications\n\nDefine how requirements and behavior are checked, including test levels, evidence, and known limitations.\n",
     "generated/README.md": "# Generated Code Facts\n\nManaged by rosetta scan. These files are observations from static analysis, not normative specifications. Do not edit them manually.\n",
-    "work/README.md": "# Work Artifacts\n\nOne directory per work_id contains task state, the original request, task-specific design/behavior artifacts, impact selection, context manifest, and append-only execution history.\n",
+    "work/README.md": "# Work Artifacts\n\nOne directory per work_id contains task state, the original request, selected specification IDs, context manifest, and append-only execution history.\n",
     "graph/README.md": "# Specification Graph\n\nThe generated graph.json is built from specification frontmatter. Never edit it manually. The Markdown files are the source of truth.\n",
 }
