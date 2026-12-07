@@ -126,8 +126,10 @@ scan은 별도의 개발 단계가 아닙니다. Design, Route, Context, Verify�
     ├── CLAUDE.md
     ├── GEMINI.md
     ├── .github/copilot-instructions.md
-    ├── .agents/skills/rosetta/SKILL.md
-    ├── .claude/skills/rosetta/SKILL.md
+    ├── .agents/skills/rosetta/
+    │   ├── SKILL.md                 # /rosetta start entry point
+    │   └── references/              # start, BDD, SDD, DDD, verification
+    ├── .claude/skills/rosetta/
     ├── .cursor/
     │   ├── rules/rosetta.mdc
     │   └── skills/rosetta/SKILL.md
