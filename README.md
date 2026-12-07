@@ -143,6 +143,7 @@ scan은 별도의 개발 단계가 아닙니다. Design, Route, Context, Verify�
         ├── 01_domains/
         ├── 02_generated/
         └── 03_work/
+            ├── README.md
             └── <work-id>/
                 ├── task.json
                 ├── requirements.md
