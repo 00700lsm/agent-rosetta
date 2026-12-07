@@ -13,7 +13,7 @@ class CoreTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             initialize(root)
-            rail = root / ".harness/00_static/rail.md"
+            rail = root / ".harness/governance/principles.md"
             self.assertTrue(rail.is_file())
             rail.write_text("custom\n", encoding="utf-8")
             initialize(root)
