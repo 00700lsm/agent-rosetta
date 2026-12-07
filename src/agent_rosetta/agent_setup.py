@@ -60,12 +60,11 @@ Use `uvx --from git+https://github.com/00700lsm/agent-rosetta.git rosetta <comma
 AGENT_BLOCK = f"""{BEGIN}
 ## agent-rosetta
 
-For feature work, bug fixes, refactoring, and behavior changes, read
-.agents/skills/rosetta/SKILL.md and follow the project Development Rail
-in .harness/00_static/rail.md.
+For feature work, bug fixes, refactoring, and behavior changes, invoke
+`/rosetta start` and follow .agents/skills/rosetta/SKILL.md.
 
-The skill is the detailed workflow. Keep this file as the shared project
-entry point; do not duplicate the full procedure here.
+The Skill coordinates the full workflow. Do not ask the user to run internal
+scan, design, impact, or context CLI commands.
 {END}"""
 
 CLAUDE_BLOCK = f"""{BEGIN}
@@ -73,8 +72,8 @@ CLAUDE_BLOCK = f"""{BEGIN}
 
 @AGENTS.md
 
-For intent-preserving development workflow, load the rosetta skill from
-.claude/skills/rosetta/SKILL.md when relevant.
+For feature work, invoke `/rosetta start` using
+.claude/skills/rosetta/SKILL.md.
 {END}"""
 
 GEMINI_BLOCK = f"""{BEGIN}
@@ -82,16 +81,16 @@ GEMINI_BLOCK = f"""{BEGIN}
 
 @./AGENTS.md
 
-For intent-preserving development workflow, read
-.agents/skills/rosetta/SKILL.md when relevant.
+For feature work, invoke `/rosetta start` using
+.agents/skills/rosetta/SKILL.md.
 {END}"""
 
 COPILOT_BLOCK = f"""{BEGIN}
 # agent-rosetta
 
 Follow the repository's root AGENTS.md as the shared development contract.
-For feature work, bug fixes, refactoring, and behavior changes, read
-.agents/skills/rosetta/SKILL.md and follow .harness/00_static/rail.md.
+For feature work, bug fixes, refactoring, and behavior changes, invoke
+`/rosetta start` and follow .agents/skills/rosetta/SKILL.md.
 
 Preserve the user's original intent, surface material ambiguity, keep changes
 within the approved scope, and report only verification that actually ran.
@@ -104,9 +103,8 @@ alwaysApply: true
 
 Follow the root AGENTS.md as the shared project instruction file.
 
-For feature work, bug fixes, refactoring, and behavior changes, read
-.agents/skills/rosetta/SKILL.md and follow .harness/00_static/rail.md.
-Load detailed workflow instructions only when the task requires them.
+For feature work, bug fixes, refactoring, and behavior changes, invoke
+`/rosetta start` and follow .agents/skills/rosetta/SKILL.md.
 Preserve user intent, surface material ambiguity, avoid unrelated changes,
 and report verification evidence honestly.
 """
