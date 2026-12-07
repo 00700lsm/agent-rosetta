@@ -34,6 +34,15 @@ This skill is the single user-facing entry point for the agent-rosetta workflow.
 
 Treat these as user-facing actions of one Skill, not separate workflows. Do not ask the user to run lower-level scan/design/impact/context commands. Use the local CLI task utilities to read or update persistent task metadata when available.
 
+## Command routing
+
+Read the command argument after `/rosetta`:
+- `status`: provide a read-only snapshot; do not change files or task state.
+- `tasks`: list active tasks and identify blocked or stale work.
+- `next`: select the highest-priority unblocked task, inspect its artifacts, then continue its next action when authorized. If all tasks are blocked, explain the blockers instead of pretending there is an actionable task.
+- `start` or no argument: follow the Start procedure below. If the user describes a follow-up, resume the matching work item instead of creating a duplicate.
+
+
 ## Start procedure
 
 1. Read `.harness/00_static/rail.md` and the relevant project instructions.
