@@ -15,7 +15,7 @@
 <br/>
 
 [![Python](https://img.shields.io/badge/Python-3.10+-3776AB?logo=python&logoColor=white)](https://www.python.org/)
-[![Version](https://img.shields.io/badge/version-0.5.0-blue)](https://github.com/00700lsm/agent-rosetta)
+[![Version](https://img.shields.io/badge/version-0.6.0-blue)](https://github.com/00700lsm/agent-rosetta)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Status](https://img.shields.io/badge/status-prototype-orange)](docs/specification-graph.md)
 
@@ -204,7 +204,7 @@ uvx --refresh --from git+https://github.com/00700lsm/agent-rosetta.git rosetta u
 
 설치할 때 기록한 해시와 현재 파일이 같을 때만 자동으로 갱신하며, 프로젝트 전용 로컬 CLI(`.harness/.venv/bin/rosetta`)도 함께 새 버전으로 동기화합니다. 사용자가 직접 수정한 파일이나 관리 블록은 `CONFLICT`로 표시하고 덮어쓰지 않습니다. 자세한 명령과 버전 고정 방법은 [docs/agent-integration.md](docs/agent-integration.md)를 참고하세요.
 
-## 🧰 v0.5 프로토타입 범위
+## 🧰 v0.6 프로토타입 범위
 
 | 기능 | 역할 |
 |---|---|
@@ -235,6 +235,12 @@ uv sync --extra dev
 uv run pytest -q
 uv run rosetta --help
 ```
+
+### 버전 관리 규칙
+
+- **SemVer(`0.MINOR.PATCH`)**: 새 기능·CLI·워크플로우 추가 시 `MINOR` 증가, 버그 수정·문서/문구 보완 시 `PATCH` 증가.
+- **동기화 대상**: 버전을 올릴 때 `pyproject.toml`, `src/agent_rosetta/__init__.py`(`__version__`), `README.md` 배지를 함께 갱신합니다(테스트에서 `pyproject.toml`과 `__version__` 일치를 검증합니다).
+- **커밋 · 태그 규칙**: 커밋 메시지 맨 앞에 `[vX.Y.Z]` 접두사를 붙이고, 버전이 바뀔 때 `vX.Y.Z` Git 태그를 함께 푸시합니다.
 
 ---
 

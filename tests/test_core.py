@@ -1,7 +1,9 @@
+import re
 import tempfile
 import unittest
 from pathlib import Path
 
+from agent_rosetta import __version__
 from agent_rosetta.init_project import initialize
 from agent_rosetta.scanner import scan, write_scan
 
@@ -55,6 +57,12 @@ class CoreTests(unittest.TestCase):
             for path in paths:
                 self.assertEqual(path.parent, root / ".harness" / "generated")
             self.assertFalse((root / ".harness" / "02_generated").exists())
+
+    def test_package_version_matches_pyproject(self):
+        pyproject = Path(__file__).resolve().parents[1] / "pyproject.toml"
+        match = re.search(r'(?m)^version\s*=\s*"([^"]+)"$', pyproject.read_text(encoding="utf-8"))
+        self.assertIsNotNone(match)
+        self.assertEqual(__version__, match.group(1))
 
 
 if __name__ == "__main__":
