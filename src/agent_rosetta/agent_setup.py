@@ -276,7 +276,7 @@ Run relevant structural, static, unit, integration, behavioral, and regression c
 
 Summarize delivered behavior, specifications changed, implementation areas, verification evidence, and remaining uncertainty.
 """,
-    "verify.md":    "verify.md": """# Verification — Evidence and Limits
+    "verify.md": """# Verification — Evidence and Limits
 
 ## Verification layers
 
@@ -284,7 +284,7 @@ Summarize delivered behavior, specifications changed, implementation areas, veri
 2. **Static** — linting, type checks, dependency checks, and code analysis.
 3. **Unit** — isolated functions and domain rules.
 4. **Integration** — interactions between components, storage, and external services.
-5. **Behavioral** — each approved BDD scenario against actual behavior.
+5. **Behavioral** — each approved behavior specification against actual behavior.
 6. **Regression** — existing behavior and compatibility not intended to change.
 
 Choose only layers relevant to the change, but explain important omissions.
