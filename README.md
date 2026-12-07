@@ -92,7 +92,7 @@ agent-rosetta는 다음 과정을 둡니다.
 | Claude Code | CLAUDE.md → AGENTS.md | .claude/skills/rosetta/ |
 | Cursor | AGENTS.md, .cursor/rules/rosetta.mdc | .cursor/skills/rosetta/ |
 | Gemini CLI | GEMINI.md → AGENTS.md | 공통 지침 연결 |
-| GitHub Copilot | .github/copilot-instructions.md | 공통 지침 연결 |
+| GitHub Copilot | .github/copilot-instructions.md | .github/skills/rosetta/ |
 
 도구별 지원 버전과 자동 발견 동작은 다릅니다. Skill 호출이 지원되는 환경에서는 `/rosetta start`로 시작합니다. 자동 발견이 되지 않는 환경에서는 에이전트에게 `.agents/skills/rosetta/SKILL.md`를 읽고 `start` 절차를 수행하도록 요청하세요.
 
@@ -130,10 +130,12 @@ scan은 별도의 개발 단계가 아닙니다. Design, Route, Context, Verify�
     │   ├── SKILL.md
     │   └── references/             # start, BDD, SDD, DDD, verify
     ├── .claude/skills/rosetta/
-    │   └── references/             # Claude 선택 시 설치
+    │   ├── SKILL.md                 # Claude 선택 시 설치
+    │   └── references/
     ├── .cursor/
     │   ├── rules/rosetta.mdc
-    │   └── skills/rosetta/         # Cursor 선택 시 Skill과 references 설치
+    │   └── skills/rosetta/         # SKILL.md + references (Cursor 선택 시)
+    ├── .github/skills/rosetta/     # SKILL.md + references (Copilot 선택 시)
     └── .harness/
         ├── agent-install.json
         ├── 00_static/
