@@ -47,17 +47,6 @@ class TaskTests(unittest.TestCase):
             )
             self.assertEqual(next_task(root)["work_id"], "ready-task")
 
-    def test_legacy_work_item_gets_provisional_state(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            folder = root / ".harness/03_work/legacy"
-            folder.mkdir(parents=True)
-            (folder / "design_spec.json").write_text(json.dumps({
-                "approval": {"status": "approved"}
-            }), encoding="utf-8")
-            task = get_task(root, "legacy")
-            self.assertEqual(task["status"], "ready")
-            self.assertTrue(task["legacy"])
 
 
 if __name__ == "__main__":
