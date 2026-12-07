@@ -1,0 +1,67 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from agent_rosetta.agent_setup import install_agents, update_agents
+
+
+class AgentSetupTests(unittest.TestCase):
+    def test_install_creates_shared_and_selected_agent_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / ".harness").mkdir()
+            result = install_agents(root, "claude,cursor,codex")
+            self.assertEqual(result["conflicts"], 0)
+            self.assertTrue((root / "AGENTS.md").is_file())
+            self.assertTrue((root / ".agents/skills/rosetta/SKILL.md").is_file())
+            self.assertTrue((root / ".claude/skills/rosetta/SKILL.md").is_file())
+            self.assertTrue((root / ".cursor/rules/rosetta.mdc").is_file())
+            self.assertTrue((root / ".harness/00_static/rail.md").is_file())
+            self.assertFalse((root / "GEMINI.md").exists())
+
+    def test_existing_instruction_file_is_preserved_and_managed_block_appended(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / ".harness").mkdir()
+            original = "# My project\n\nDo not change this.\n"
+            (root / "AGENTS.md").write_text(original, encoding="utf-8")
+            install_agents(root, "generic")
+            updated = (root / "AGENTS.md").read_text(encoding="utf-8")
+            self.assertTrue(updated.startswith(original))
+            self.assertIn("agent-rosetta", updated)
+
+    def test_update_preserves_user_edited_managed_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / ".harness").mkdir()
+            install_agents(root, "generic")
+            path = root / ".agents/skills/rosetta/SKILL.md"
+            path.write_text(path.read_text(encoding="utf-8") + "\n# local edit\n", encoding="utf-8")
+            result = update_agents(root)
+            self.assertEqual(result["conflicts"], 1)
+            self.assertIn("# local edit", path.read_text(encoding="utf-8"))
+
+    def test_dry_run_does_not_write_files_or_manifest(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / ".harness").mkdir()
+            result = install_agents(root, "generic", dry_run=True)
+            self.assertGreater(result["installed"], 0)
+            self.assertFalse((root / "AGENTS.md").exists())
+            self.assertFalse((root / ".harness/agent-install.json").exists())
+
+    def test_manifest_tracks_installed_hashes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / ".harness").mkdir()
+            install_agents(root, "generic")
+            state = json.loads((root / ".harness/agent-install.json").read_text(encoding="utf-8"))
+            self.assertEqual(state["schema_version"], 1)
+            self.assertIn(".agents/skills/rosetta/SKILL.md", state["files"])
+            self.assertIn(".harness/00_static/rail.md", state["files"])
+            self.assertIn("AGENTS.md", state["blocks"])
+
+
+if __name__ == "__main__":
+    unittest.main()
