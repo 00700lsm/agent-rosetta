@@ -213,6 +213,16 @@ Statuses:
 
 Priorities are `low`, `normal`, `high`, and `urgent`. Keep `next_action` concrete and executable, not a vague phase label. Keep `blocked_reason` populated only while status is `blocked`.
 
+Phase mapping:
+- Task captured → `planned`
+- Requirements/BDD/SDD being prepared → `designing`
+- Design presented for user decision → `awaiting_approval`
+- Design approved and impact/context prepared → `ready`
+- Code changes underway → `in_progress`
+- Waiting for a user decision or external dependency → `blocked`
+- Tests and behavior checks underway → `verifying`
+- Approved scope delivered and relevant checks completed → `completed`
+
 Use:
 - `rosetta task create --work-id <id> --title <title>` for a new task.
 - `rosetta task update --work-id <id> --status <status> --next-action <action>` after meaningful transitions.
