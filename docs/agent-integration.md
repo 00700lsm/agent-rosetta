@@ -38,8 +38,8 @@ Describe the task naturally after invoking the Skill. The agent owns the workflo
 The following CLI commands are internal utilities for the Skill, not a user checklist. Task-state commands are also available to the Skill for persistent status and continuation:
 
 - `rosetta scan`
-- `rosetta design validate --work-id <work-id>`
-- `rosetta design approve --work-id <work-id> --by <actor>`
+- `rosetta spec validate`
+- `rosetta spec graph`
 - `rosetta impact validate --work-id <work-id>`
 - `rosetta context --work-id <work-id>`\n- `rosetta status [--work-id <work-id>]`\n- `rosetta tasks [--all]`\n- `rosetta next [--work-id <work-id>]`\n- `rosetta task create/update ...`
 
