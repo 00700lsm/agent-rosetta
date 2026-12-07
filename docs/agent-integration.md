@@ -42,9 +42,9 @@ Apply:
 
     uvx --refresh --from git+https://github.com/00700lsm/agent-rosetta.git rosetta update --root .
 
-Pin a known release or commit for reproducible installs:
+Pin a published release tag or a reviewed commit for reproducible installs. Replace the placeholder with an actual tag or commit SHA:
 
-    uvx --from git+https://github.com/00700lsm/agent-rosetta.git@v0.2.0 rosetta init --here
+    uvx --from 'git+https://github.com/00700lsm/agent-rosetta.git@<tag-or-commit>' rosetta init --here
 
 For a persistent CLI installation:
 
