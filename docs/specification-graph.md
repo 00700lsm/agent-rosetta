@@ -60,12 +60,9 @@ The task's `impact_brief.json` may contain `spec_ids`:
 
 ```json
 {
-  "schema_version": "0.1",
+  "schema_version": "1.0",
   "work_id": "login-flow",
   "spec_ids": ["behavior.account.login"],
-  "specs": [],
-  "domains": [],
-  "generated": [],
   "targets": [],
   "excluded": []
 }
@@ -84,5 +81,5 @@ Context assembly includes the selected specifications and their transitive `depe
 
 - Validation is structural; it cannot determine whether a specification is true, complete, or internally meaningful.
 - `depends_on` impact is a candidate set, not a semantic change-impact proof.
-- There is no automatic stale propagation or approval workflow for individual specifications yet.
+- Approval is represented by each Markdown specification's `status: approved`; selected specifications and all transitive prerequisites must be approved before context assembly. Approval is a human review decision, not a cryptographic signature.
 - No graph database is required. The graph is rebuilt deterministically from Markdown frontmatter.
