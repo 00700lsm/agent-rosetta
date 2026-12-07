@@ -1,17 +1,27 @@
 [build-system]
-requires = ["setuptools>=61"]
+requires = ["setuptools>=68", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "agent-rosetta"
-version = "0.2.0"
+version = "0.1.0"
+description = "Intent-preserving AI coding harness"
+readme = "README.md"
 requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = ["PyYAML>=6.0"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
 
 [project.scripts]
-rosetta = "agent_rosetta.__main__:main"
+rosetta = "agent_rosetta.cli:main"
 
-[tool.setuptools]
-packages = ["agent_rosetta"]
+[tool.setuptools.packages.find]
+where = ["src"]
 
 [tool.setuptools.package-data]
-agent_rosetta = ["templates/*.md", "templates/*.json"]
+agent_rosetta = ["templates/*.md", "templates/*.yaml"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
