@@ -6,7 +6,7 @@ from pathlib import Path
 
 from .agent_setup import install_agents, update_agents
 from .core import (
-    approve_design, assemble_context, root_path, validate_design, validate_impact, work_path,
+    assemble_context, root_path, validate_impact, work_path,
 )
 from .init_project import initialize
 from .scanner import write_scan
@@ -66,16 +66,6 @@ def build_parser() -> argparse.ArgumentParser:
     spec_impact = spec_actions.add_parser("impact", help="List downstream specifications affected by a change")
     spec_impact.add_argument("--id", required=True)
     spec_impact.add_argument("--root", type=Path, default=Path.cwd())
-
-    design = commands.add_parser("design", help="Internal utility: validate or approve task design")
-    design_actions = design.add_subparsers(dest="action", required=True)
-    validate = design_actions.add_parser("validate", help="Internal utility: validate design structure")
-    validate.add_argument("--work-id", required=True)
-    validate.add_argument("--root", type=Path, default=Path.cwd())
-    approve = design_actions.add_parser("approve", help="Internal utility: approve current design revision")
-    approve.add_argument("--work-id", required=True)
-    approve.add_argument("--by", required=True)
-    approve.add_argument("--root", type=Path, default=Path.cwd())
 
     impact = commands.add_parser("impact", help="Internal utility: validate impact references")
     impact_actions = impact.add_subparsers(dest="action", required=True)
@@ -165,18 +155,6 @@ def main(argv: list[str] | None = None) -> int:
                 return result
             _, errors, warnings = build_graph(root)
             return report(errors, warnings)
-
-        if args.command == "design":
-            root = root_path(args.root)
-            if args.action == "validate":
-                errors, warnings, rev = validate_design(root, args.work_id)
-                result = report(errors, warnings)
-                if not errors:
-                    print(f"spec_revision: {rev}")
-                return result
-            rev = approve_design(root, args.work_id, args.by)
-            print(f"APPROVED spec_revision={rev}")
-            return 0
 
         if args.command == "impact":
             errors, warnings = validate_impact(root_path(args.root), args.work_id)
