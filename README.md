@@ -88,6 +88,7 @@ uvx --from git+https://github.com/00700lsm/agent-rosetta.git rosetta init --here
 
 진행 중에는 다음 명령으로 상태를 이어서 관리할 수 있습니다.
 
+- `/rosetta revise` — 추가·변경 요구사항을 기존 명세에 반영 (영향 분석 · 버전업 · 이력 기록)
 - `/rosetta status` — 현재 작업 상태와 차단 사유 확인
 - `/rosetta next` — 우선순위가 가장 높은 다음 작업 이어가기
 - `/rosetta tasks` — 활성 태스크 목록 조회
@@ -141,7 +142,7 @@ project/
 ├── AGENTS.md
 ├── .agents/skills/rosetta/
 │   ├── SKILL.md
-│   └── references/             # start, verify
+│   └── references/             # start, revise, verify
 ├── [tool-specific adapters]    # 선택한 에이전트 프로필만 생성
 └── .harness/
     ├── agent-install.json

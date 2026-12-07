@@ -28,6 +28,7 @@ This skill is the single user-facing entry point for the agent-rosetta workflow.
 ## Commands
 
 - `/rosetta start` — create or continue a development task from the user's request.
+- `/rosetta revise` — update existing specifications to reflect new/changed requirements or refine business-process flows, with impact analysis and history tracking.
 - `/rosetta status` — show active tasks, current phase, blockers, and next actions.
 - `/rosetta next` — select the highest-priority active task and continue its next actionable step.
 - `/rosetta tasks` — list active tasks; include completed work when explicitly requested.
@@ -40,6 +41,7 @@ Read the command argument after `/rosetta`:
 - `status`: provide a read-only snapshot; do not change files or task state.
 - `tasks`: list active tasks and identify blocked or stale work.
 - `next`: select the highest-priority unblocked task, inspect its artifacts, then continue its next action when authorized. If all tasks are blocked, explain the blockers instead of pretending there is an actionable task.
+- `revise`: load `references/revise.md` and update affected specifications for new/changed requirements (with impact analysis, version bump, `status: proposed`, and `## History`) before requesting approval.
 - `start` or no argument: follow the Start procedure below. If the user describes a follow-up, resume the matching work item instead of creating a duplicate.
 
 
@@ -56,6 +58,7 @@ Read the command argument after `/rosetta`:
 
 ## Operating rules
 
+- `revise`: inspect affected specs via `rosetta spec impact --id <spec-id>`, revise impacted specs (increment `version`, set `status: proposed`, append `## History`), run `rosetta spec validate` and `rosetta spec graph`, and stop for explicit approval before implementing code changes.
 - `status`: run `rosetta status` and explain current phase, blockers, and next action. Do not modify task state.
 - `next`: run `rosetta next`, inspect the selected task's artifacts and repository state, then continue only if the next action is clear and authorized.
 - `tasks`: run `rosetta tasks`; show active tasks by priority and state. Include closed tasks only when asked.
@@ -320,6 +323,46 @@ Choose only layers relevant to the change, but explain important omissions.
 ## Completion criteria
 
 A task is complete only when the approved scope is implemented, relevant verification has been run or explicitly marked blocked/skipped, and remaining uncertainty is visible to the user.
+""",
+    "revise.md": """# Revise — Updating Existing Specifications
+
+## Purpose
+
+Update existing Markdown specifications under `.harness/specifications/` when requirements are added, changed, or refined (for example, turning a feature checklist into a cohesive business-process BDD spec), without losing prior intent or missing downstream impact.
+
+## 1. Identify target specs & assess impact first
+
+1. Read the user's new or changed requirements and locate the directly affected specification(s).
+2. Check whether project-wide baselines (`requirements.project.prd`, `data.project.schema`, `technical.project.stack`) are also affected.
+3. Run `rosetta spec impact --id <spec-id>` for each target spec to surface:
+   - `[depends_on]` transitive downstream specs
+   - `[verifies]`, `[implements]`, `[references]` chained review candidates
+   - `[same-domain (unlinked)]` specs in the same domain that may have missing links
+4. Do not automatically mark downstream specs stale or rewrite unrelated specs; determine whether their meaning is actually affected.
+
+## 2. Revise specifications cleanly
+
+For each specification that genuinely needs changes:
+
+- Increment `version` in YAML frontmatter (e.g., `1` -> `2`).
+- Set `status: proposed` so unapproved revisions cannot silently enter implementation.
+- Preserve existing intent and unaffected sections; update only what the change requires.
+- If revising a `behavior/` spec, enforce the 3-part business-process structure:
+  1. Workflow & role handoffs (who acts, what changes, who takes over next)
+  2. State-action matrix (allowed actions, blocked actions, guided next action per state)
+  3. Work-situation BDD scenarios (avoid 1:1 `REQ-*` CRUD checklists and keep HTTP status codes in `interface/`)
+- Add missing `references` / `depends_on` / `verifies` links if `[same-domain (unlinked)]` revealed a real connection.
+- Append a concise entry to `## History` at the bottom of each revised spec: date, new version, `work_id`, what changed, and why.
+
+## 3. Validate, review, and approve
+
+1. Run `rosetta spec validate` and `rosetta spec graph` to verify structural integrity and refresh `.harness/graph/graph.json`.
+2. Update task metadata (`rosetta task update --work-id <id> --status awaiting_approval ...`) when part of an active work item.
+3. Present a clear diff summary to the user:
+   - Which specs were revised (old version -> new version) and why
+   - Which downstream or same-domain specs were reviewed and whether they needed changes
+   - Any open questions or trade-offs
+4. Wait for explicit user approval. Once approved, run `rosetta spec approve --work-id <id>` (or `--id <spec-id>`), then proceed to implementation only if the user requested code changes.
 """
 }
 
