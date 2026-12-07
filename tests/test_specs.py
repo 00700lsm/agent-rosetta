@@ -2,6 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from agent_rosetta.core import validate_impact
 from agent_rosetta.init_project import initialize
 from agent_rosetta.specs import build_graph, dependent_specs, write_graph
 
@@ -74,6 +75,32 @@ class SpecificationGraphTests(unittest.TestCase):
                        ["requirements.missing"])
             _, errors, _ = build_graph(root)
             self.assertTrue(any("unknown specification" in error for error in errors))
+
+
+    def test_impact_requires_approved_specs_and_rejects_legacy_fields(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            initialize(root)
+            self._spec(root, "requirements", "requirements.auth.login", "requirements")
+            self._spec(root, "behavior", "behavior.auth.login", "behavior",
+                       ["requirements.auth.login"])
+            work = root / ".harness/work/login-flow"
+            work.mkdir(parents=True)
+            (work / "impact_brief.json").write_text(
+                '{"schema_version":"1.0","work_id":"login-flow",'
+                '"spec_ids":["behavior.auth.login"],"targets":[],"excluded":[]}',
+                encoding="utf-8",
+            )
+            errors, _ = validate_impact(root, "login-flow")
+            self.assertEqual(errors, [])
+            impact_path = work / "impact_brief.json"
+            impact_path.write_text(
+                '{"schema_version":"1.0","work_id":"login-flow",'
+                '"spec_ids":["behavior.auth.login"],"specs":[],"targets":[],"excluded":[]}',
+                encoding="utf-8",
+            )
+            errors, _ = validate_impact(root, "login-flow")
+            self.assertTrue(any("Unsupported impact brief field" in error for error in errors))
 
 
 if __name__ == "__main__":
