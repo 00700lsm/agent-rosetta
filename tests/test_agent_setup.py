@@ -51,6 +51,34 @@ class AgentSetupTests(unittest.TestCase):
             self.assertFalse((root / "AGENTS.md").exists())
             self.assertFalse((root / ".harness/agent-install.json").exists())
 
+    def test_removed_managed_file_is_not_recreated(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / ".harness").mkdir()
+            install_agents(root, "generic")
+            path = root / ".agents/skills/rosetta/SKILL.md"
+            path.unlink()
+            result = update_agents(root)
+            self.assertTrue(any(
+                item["path"] == ".agents/skills/rosetta/SKILL.md" and item["action"] == "ABSENT"
+                for item in result["actions"]
+            ))
+            self.assertFalse(path.exists())
+
+    def test_removed_managed_block_is_not_recreated(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / ".harness").mkdir()
+            install_agents(root, "generic")
+            path = root / "AGENTS.md"
+            path.write_text("# project instructions\n", encoding="utf-8")
+            result = update_agents(root)
+            self.assertTrue(any(
+                item["path"] == "AGENTS.md" and item["action"] == "ABSENT"
+                for item in result["actions"]
+            ))
+            self.assertEqual(path.read_text(encoding="utf-8"), "# project instructions\n")
+
     def test_manifest_tracks_installed_hashes(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
