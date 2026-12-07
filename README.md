@@ -72,15 +72,15 @@ agent-rosetta는 다음 과정을 둡니다.
 
 설치되는 파일은 대상 프로젝트 내부에 생성됩니다. agent-rosetta CLI 자체를 프로젝트 의존성으로 추가하지 않습니다.
 
-### 작업 명세 검증 및 컨텍스트 구성
+### 작업 시작
 
-.harness/03_work/<work_id>/에 requirements.md, design_spec.json, impact_brief.json을 준비합니다.
+프로젝트에 설치한 뒤 코딩 에이전트에서 다음 한 줄로 시작합니다.
 
-    uvx --from git+https://github.com/00700lsm/agent-rosetta.git rosetta scan
-    uvx --from git+https://github.com/00700lsm/agent-rosetta.git rosetta design validate --work-id work-001
-    uvx --from git+https://github.com/00700lsm/agent-rosetta.git rosetta design approve --work-id work-001 --by "your-id"
-    uvx --from git+https://github.com/00700lsm/agent-rosetta.git rosetta impact validate --work-id work-001
-    uvx --from git+https://github.com/00700lsm/agent-rosetta.git rosetta context --work-id work-001
+    /rosetta start
+
+사용자가 자연어로 작업을 설명하면 에이전트가 요구사항 정리 → BDD 설계 → 사용자 승인 → 영향 범위 분석 → 컨텍스트 구성 → 구현 → 검증 → 기록을 이어서 진행합니다. 설계 승인처럼 사용자 판단이 필요한 지점에서만 멈춥니다.
+
+`scan`, `design validate/approve`, `impact validate`, `context`는 에이전트가 내부적으로 사용하는 CLI 유틸리티입니다. 사용자가 순서대로 직접 실행할 필요는 없습니다.
 
 ## 🤖 에이전트 연동
 
@@ -94,7 +94,7 @@ agent-rosetta는 다음 과정을 둡니다.
 | Gemini CLI | GEMINI.md → AGENTS.md | 공통 지침 연결 |
 | GitHub Copilot | .github/copilot-instructions.md | 공통 지침 연결 |
 
-도구별 지원 버전과 자동 발견 동작은 다릅니다. 파일을 설치했다고 모든 에이전트가 Skill을 자동 실행하는 것은 아닙니다. 필요하면 에이전트에게 .agents/skills/rosetta/SKILL.md를 읽도록 요청하세요.
+도구별 지원 버전과 자동 발견 동작은 다릅니다. Skill 호출이 지원되는 환경에서는 `/rosetta start`로 시작합니다. 자동 발견이 되지 않는 환경에서는 에이전트에게 `.agents/skills/rosetta/SKILL.md`를 읽고 `start` 절차를 수행하도록 요청하세요.
 
 ## 🔄 작동 방식
 
@@ -154,10 +154,10 @@ CLI 캐시 갱신과 프로젝트 내부 파일 갱신은 별개입니다. 먼�
 |---|---|
 | rosetta init | .harness/와 에이전트 지침/Skill 설치 |
 | rosetta update | 설치 해시를 기반으로 안전한 관리 파일 갱신 |
-| rosetta scan | Python AST 기반 정적 정보 추출 |
-| rosetta design validate/approve | 설계 구조 검증 및 명시적 승인 |
-| rosetta impact validate | 영향 분석 참조 검증 |
-| rosetta context | 승인된 설계 기반 컨텍스트 구성 |
+| rosetta scan (내부) | Python AST 기반 정적 정보 추출 |
+| rosetta design validate/approve (내부) | 설계 구조 검증 및 명시적 승인 |
+| rosetta impact validate (내부) | 영향 분석 참조 검증 |
+| rosetta context (내부) | 승인된 설계 기반 컨텍스트 구성 |
 
 ## ⚠️ 검증의 한계
 

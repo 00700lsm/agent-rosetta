@@ -27,6 +27,24 @@ By default, init creates .harness/ and installs the shared instructions plus all
 
 Supported profile names: generic, codex, opencode, claude, cursor, gemini, copilot, and all. AGENTS.md and the shared skill are installed for every profile selection.
 
+## Run a task
+
+After initialization, start work from the coding agent with:
+
+    /rosetta start
+
+Describe the task naturally after invoking the Skill. The agent owns the workflow: it captures the requirement, drafts BDD-backed design, asks for approval when required, routes the change, assembles context, implements, verifies, and records the result.
+
+The following CLI commands are internal utilities for the Skill, not a user checklist:
+
+- `rosetta scan`
+- `rosetta design validate --work-id <work-id>`
+- `rosetta design approve --work-id <work-id> --by <actor>`
+- `rosetta impact validate --work-id <work-id>`
+- `rosetta context --work-id <work-id>`
+
+The agent invokes them when available. If the host does not support Skill slash commands or automatic discovery, explicitly ask it to read `.agents/skills/rosetta/SKILL.md` and execute the `start` procedure. Host support varies; the installed Skill is an instruction package, not an execution runtime.
+
 ## Update the CLI and project files
 
 There are two separate update operations:
