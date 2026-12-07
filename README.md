@@ -5,7 +5,7 @@
 
 <div align="center">
 
-# agent-rosetta
+# 🧭 agent-rosetta
 
 ### 사람의 의도를 코드까지 잃지 않고 옮기는 AI 코딩 하네스
 
@@ -21,13 +21,13 @@
 
 <br/>
 
-[시작하기](#시작하기) · [에이전트 연동](#에이전트-연동) · [작동 방식](#작동-방식) · [프로젝트 구조](#설치-후-대상-프로젝트-구조)
+[시작하기](#-시작하기) · [에이전트 연동](#-에이전트-연동) · [작동 방식](#-작동-방식) · [프로젝트 구조](#-설치-후-대상-프로젝트-구조)
 
 </div>
 
 ---
 
-## 왜 필요한가
+## 💡 왜 필요한가
 
 AI가 코드를 잘 짜는 것과 **사람이 원한 대로 동작하게 만드는 것**은 다릅니다.
 
@@ -43,17 +43,17 @@ agent-rosetta는 바로 코드를 쓰기 전에 몇 가지 장치를 둡니다.
 
 > 코드를 빨리 많이 뽑아내는 도구가 아닙니다. 처음 의도와 최종 동작 사이의 의미 손실을 줄이는 데 초점을 둡니다.
 
-## 설계 원칙
+## ✨ 설계 원칙
 
 | 원칙 | 적용 방식 |
 |---|---|
-| **의도 보존** | 요구사항의 목적과 기대 동작을 그대로 유지하고, 임의로 해석을 바꾸지 않습니다. |
-| **근거 우선** | 확인하지 않은 시스템 구조나 기술 제약을 사실처럼 가정하지 않습니다. |
-| **맥락 분리와 연결** | 명세를 유형별로 나누고, `depends_on`·`references`·`implements`·`verifies` 관계로 연결합니다. |
-| **명시적 승인** | AI가 쓴 설계 초안과 사람이 승인한 명세를 구분합니다. |
-| **과도한 확신 금지** | 구조 검증을 통과했다고 해서 내용의 의미까지 맞다고 포장하지 않습니다. |
+| 🎯 **의도 보존** | 요구사항의 목적과 기대 동작을 그대로 유지하고, 임의로 해석을 바꾸지 않습니다. |
+| 🔎 **근거 우선** | 확인하지 않은 시스템 구조나 기술 제약을 사실처럼 가정하지 않습니다. |
+| 🧩 **맥락 분리와 연결** | 명세를 유형별로 나누고, `depends_on`·`references`·`implements`·`verifies` 관계로 연결합니다. |
+| 🙋 **명시적 승인** | AI가 쓴 설계 초안과 사람이 승인한 명세를 구분합니다. |
+| 🛡️ **과도한 확신 금지** | 구조 검증을 통과했다고 해서 내용의 의미까지 맞다고 포장하지 않습니다. |
 
-## 시작하기
+## 🚀 시작하기
 
 ### 요구 사항
 
@@ -94,7 +94,7 @@ uvx --from git+https://github.com/00700lsm/agent-rosetta.git rosetta init --here
 
 `scan`, `spec validate/graph/impact/approve`, `impact validate`, `context`는 에이전트가 내부에서 호출하는 CLI 유틸리티입니다. 사용자가 직접 순서대로 입력할 필요는 없습니다.
 
-## 에이전트 연동
+## 🤖 에이전트 연동
 
 공통 규칙은 `AGENTS.md`에, 반복 작업 절차는 Agent Skill(`SKILL.md`)에 둡니다. 각 도구 전용 파일은 이 공통 규칙을 연결하는 얇은 어댑터 역할만 합니다.
 
@@ -108,7 +108,7 @@ uvx --from git+https://github.com/00700lsm/agent-rosetta.git rosetta init --here
 
 도구마다 Skill을 자동으로 인식하는 방식과 지원 버전이 다릅니다. `/rosetta start`가 바로 동작하지 않는 환경이라면 에이전트에게 `.agents/skills/rosetta/SKILL.md`를 읽고 `start` 절차를 따르라고 지시하면 됩니다.
 
-## 작동 방식
+## 🔄 작동 방식
 
 ```text
 Requirement → Baseline → Specifications (BDD & Contracts) → Approval → Route → Context → Implement → Verify → Record
@@ -116,14 +116,14 @@ Requirement → Baseline → Specifications (BDD & Contracts) → Approval → R
 
 | 단계 | 역할 |
 |---|---|
-| **Requirement** | 사용자가 전달한 원본 요구사항 기록 |
-| **Baseline** | 초기 프로젝트의 전체 PRD, 기술 스택, DB/마이그레이션 기준 확인 |
-| **Specifications** | BDD 업무 흐름(`behavior`)과 필요한 계약·제약 명세 작성 |
-| **Route** | 명세 그래프에서 선행 조건과 하류 변경 영향 범위 파악 |
-| **Context** | 승인된 명세(위상 정렬)와 1-hop 참고 명세를 결정론적으로 조립 |
-| **Implement** | 조립된 컨텍스트 범위 안에서 코드 구현 |
-| **Verify** | 구조·참조 확인 및 승인된 의도와 실제 동작 비교 |
-| **Record** | 승인·실행·검증 이력 누적 |
+| 📝 **Requirement** | 사용자가 전달한 원본 요구사항 기록 |
+| 🧱 **Baseline** | 초기 프로젝트의 전체 PRD, 기술 스택, DB/마이그레이션 기준 확인 |
+| 🧠 **Specifications** | BDD 업무 흐름(`behavior`)과 필요한 계약·제약 명세 작성 |
+| 🧭 **Route** | 명세 그래프에서 선행 조건과 하류 변경 영향 범위 파악 |
+| 📦 **Context** | 승인된 명세(위상 정렬)와 1-hop 참고 명세를 결정론적으로 조립 |
+| 🛠️ **Implement** | 조립된 컨텍스트 범위 안에서 코드 구현 |
+| 🧪 **Verify** | 구조·참조 확인 및 승인된 의도와 실제 동작 비교 |
+| 📚 **Record** | 승인·실행·검증 이력 누적 |
 
 `scan`은 별도 개발 단계가 아니라 Specifications, Route, Context, Verify 단계에서 공통으로 쓰는 정적 코드 분석 기능입니다.
 
@@ -134,7 +134,7 @@ Requirement → Baseline → Specifications (BDD & Contracts) → Approval → R
 
 두 흐름은 서로 다른 문제이므로 섞어 쓰지 않고 구분해 다룹니다.
 
-## 설치 후 대상 프로젝트 구조
+## 🗂️ 설치 후 대상 프로젝트 구조
 
 ```text
 project/
@@ -169,7 +169,7 @@ project/
             └── ledger.jsonl
 ```
 
-## agent-rosetta 저장소 구조
+## 📁 agent-rosetta 저장소 구조
 
 이 저장소는 Python CLI 패키지이며, 위 디렉토리는 `rosetta init`을 실행했을 때 대상 프로젝트 쪽에 만들어집니다.
 
@@ -190,7 +190,7 @@ agent-rosetta/
 └── pyproject.toml
 ```
 
-## 업데이트
+## 🔁 업데이트
 
 CLI 캐시 갱신과 프로젝트 안의 관리 파일 갱신은 별개입니다. 먼저 `--dry-run`으로 바뀔 내용을 확인한 뒤 적용하세요.
 
@@ -201,7 +201,7 @@ uvx --refresh --from git+https://github.com/00700lsm/agent-rosetta.git rosetta u
 
 설치할 때 기록한 해시와 현재 파일이 같을 때만 자동으로 갱신합니다. 사용자가 직접 수정한 파일이나 관리 블록은 `CONFLICT`로 표시하고 덮어쓰지 않습니다. 자세한 명령과 버전 고정 방법은 [docs/agent-integration.md](docs/agent-integration.md)를 참고하세요.
 
-## v0.5 프로토타입 범위
+## 🧰 v0.5 프로토타입 범위
 
 | 기능 | 역할 |
 |---|---|
@@ -214,7 +214,7 @@ uvx --refresh --from git+https://github.com/00700lsm/agent-rosetta.git rosetta u
 | `rosetta status` / `tasks` / `next` | 현재 상태, 활성 태스크, 다음 진행 조회 |
 | `rosetta task create/update` | 태스크 상태·우선순위·다음 행동·차단 사유 관리 |
 
-## 검증의 한계
+## ⚠️ 검증의 한계
 
 - 구조 검증을 통과했다고 해서 요구사항의 의미까지 맞다는 뜻은 아닙니다.
 - 승인 해시는 전자서명이 아닙니다.
@@ -223,7 +223,7 @@ uvx --refresh --from git+https://github.com/00700lsm/agent-rosetta.git rosetta u
 - 토크나이저가 없으면 토큰 수는 UTF-8 바이트 기준으로 근사 계산합니다.
 - 설치된 Skill과 지침은 강제 실행 엔진이 아니므로, 실제 준수 여부는 사용하는 에이전트와 실행 환경에 달려 있습니다.
 
-## 개발 및 테스트
+## 🧪 개발 및 테스트
 
 ```bash
 git clone https://github.com/00700lsm/agent-rosetta.git
