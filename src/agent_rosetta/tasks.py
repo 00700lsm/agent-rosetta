@@ -131,6 +131,8 @@ def update_task(
         task["next_action"] = next_action.strip()
     if blocked_reason is not None:
         task["blocked_reason"] = blocked_reason.strip() or None
+    if task["status"] == "blocked" and not task.get("blocked_reason"):
+        raise ValueError("blocked status requires --blocked-reason")
     if task["status"] != "blocked":
         task["blocked_reason"] = None
     task["updated_at"] = _now()
@@ -167,7 +169,7 @@ def next_task(root: Path, work_id: str | None = None) -> dict[str, Any] | None:
     if work_id:
         task = get_task(root, work_id)
         return None if task.get("status") in {"completed", "cancelled"} else task
-    tasks = list_tasks(root)
+    tasks = [item for item in list_tasks(root) if item.get("status") != "blocked"]
     return tasks[0] if tasks else None
 
 
