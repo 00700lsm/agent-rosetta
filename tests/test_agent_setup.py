@@ -4,6 +4,7 @@ import unittest
 from pathlib import Path
 
 from agent_rosetta.agent_setup import install_agents, update_agents
+from agent_rosetta.init_project import initialize
 
 
 class AgentSetupTests(unittest.TestCase):
@@ -78,6 +79,17 @@ class AgentSetupTests(unittest.TestCase):
                 for item in result["actions"]
             ))
             self.assertEqual(path.read_text(encoding="utf-8"), "# project instructions\n")
+
+    def test_init_rejects_symlinked_harness_parent(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            outside = root / "outside"
+            outside.mkdir()
+            (root / ".harness").mkdir()
+            (root / ".harness/00_static").symlink_to(outside, target_is_directory=True)
+            with self.assertRaises(ValueError):
+                initialize(root)
+            self.assertEqual(list(outside.iterdir()), [])
 
     def test_manifest_tracks_installed_hashes(self):
         with tempfile.TemporaryDirectory() as tmp:
