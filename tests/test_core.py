@@ -22,14 +22,14 @@ class CoreTests(unittest.TestCase):
             root = Path(tmp)
             initialize(root)
             path = root / ".harness/governance/principles.md"
-            path.write_text("custom\\n", encoding="utf-8")
+            path.write_text("custom\n", encoding="utf-8")
             initialize(root)
-            self.assertEqual(path.read_text(encoding="utf-8"), "custom\\n")
+            self.assertEqual(path.read_text(encoding="utf-8"), "custom\n")
 
     def test_ast_scan_extracts_python_symbols_and_imports(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            (root / "sample.py").write_text("import os\\ndef greet(name: str) -> str:\\n    return name\\n", encoding="utf-8")
+            (root / "sample.py").write_text("import os\ndef greet(name: str) -> str:\n    return name\n", encoding="utf-8")
             result = scan(root)
             self.assertTrue(any(x["name"] == "greet" for x in result["symbols"]["items"]))
             self.assertEqual(result["deps"]["imports"][0]["module"], "os")
