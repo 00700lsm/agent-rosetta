@@ -6,7 +6,7 @@ from pathlib import Path
 
 from .agent_setup import install_agents, update_agents
 from .core import (
-    approve_design, assemble_context, root_path, validate_design, validate_impact,
+    approve_design, assemble_context, root_path, validate_design, validate_impact, work_path,
 )
 from .init_project import initialize
 from .scanner import write_scan
