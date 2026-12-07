@@ -243,7 +243,7 @@ IDs are stable and globally unique. depends_on lists prerequisites; graph direct
 
 Keep authoritative sources authoritative: link to migrations/DDL, OpenAPI definitions, package manifests, deployment files, and source code rather than duplicating volatile facts in Markdown.
 
-Do not create design_spec.json. Typed Markdown specifications are the only normative design artifacts. Set status to approved only after explicit user review and approval.
+Typed Markdown specifications are the only normative design artifacts. Set status to approved only after explicit user review and approval.
 
 ## 3. Validate and review
 
