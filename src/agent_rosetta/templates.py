@@ -1,81 +1,55 @@
-"""Default .harness scaffold. Templates deliberately contain no guessed project facts."""
+"""Default .harness scaffold for specification-driven development."""
 
 FILES = {
-    "00_static/rail.md": """# Development Rail
+    "governance/principles.md": """# Development Principles
 
-Requirement → Design → Route → Context → Implement → Verify → Record
-
-## Translation protocol
-1. Preserve the user's original request in requirements.md.
-2. Translate intent into objectives and Given/When/Then scenarios.
-3. Identify implicit conditions, branches, exceptions, dependencies, and unknowns.
-4. Never silently resolve a blocking ambiguity. Record it in open_questions.
-5. Separate AI-proposed assumptions from user-confirmed facts.
-6. Do not implement before the design revision is explicitly approved.
-7. Route selects relevant specs, domains, code targets, and verification targets.
-8. Context contains only approved and validated task inputs.
-9. Verify business behavior and technical constraints, not only unit-test success.
-10. Record evidence and remaining uncertainty.
-
-## Responsibility boundaries
-- BDD describes intended behavior.
-- Contracts describe agreements and operation constraints.
-- DbC expresses preconditions, postconditions, and invariants where useful.
-- TDD tests implementation details.
-- CLI validation checks structure and references, not semantic truth.
+- Preserve the user's original intent; retain the source request.
+- Treat confirmed facts, assumptions, proposals, and open questions separately.
+- Do not invent project facts. Unknown values remain explicit.
+- Specifications are the normative source for intended behavior and constraints.
+- Generated observations are evidence about code, not normative specifications.
+- Structural validation does not establish semantic correctness.
+- Require explicit user approval for material behavior, security, data, or compatibility decisions.
 """,
-    "00_static/invariants.md": """# Global Invariants
+    "governance/collaboration.md": """# Collaboration Specification
 
-Add only project-wide rules confirmed by the project owner.
+Record confirmed collaboration rules: ownership, review responsibilities, branch and merge policy, agent permissions, approval gates, and conflict resolution.
 
-- Do not invent business rules, technical constraints, or existing system behavior.
-- Preserve user changes outside the approved task scope.
-- Treat generated scan output as observed code facts, not normative requirements.
-- Treat unresolved blocking questions as implementation blockers.
-- Do not claim semantic correctness from structural validation alone.
+Do not assume a team structure or workflow that has not been confirmed.
 """,
-    "01_specs/stack.md": """# Stack Specification
+    "governance/workflow.md": """# Development Workflow
 
-Record confirmed language, framework, runtime, package manager, and supported versions.
+Specification-Driven Development coordinates the lifecycle:
 
-Do not guess values. Link to authoritative project configuration where practical.
+Capture intent → Create/revise specifications → Review and approve → Route dependencies → Assemble context → Implement → Verify → Record.
+
+The workflow is flow-based. It does not require an autonomous agent loop. Keep approval and execution evidence explicit.
 """,
-    "01_specs/db.md": """# Database Specification
+    "specifications/README.md": """# Specification System
 
-Record confirmed data ownership, transaction boundaries, integrity rules, naming conventions, indexing policy, and migration policy.
+This directory contains atomic, independently reviewable Markdown specifications. Each normative specification has YAML frontmatter with a stable ID and typed relationships.
 
-The actual schema remains defined by migrations, ORM metadata, or database DDL. Do not duplicate live column definitions here.
+Supported types:
+- requirements: outcomes, scope, constraints, and acceptance obligations
+- behavior: observable behavior, scenarios, state transitions, and exceptions
+- data: data ownership, schema constraints, migrations, and query policy
+- interface: API, event, and integration contracts
+- technical: architecture, components, runtime, and implementation constraints
+- quality: security, performance, reliability, accessibility, and operations
+- verification: checks and evidence that verify other specifications
+
+BDD is an optional technique for writing behavior specifications, not a peer document category or mandatory syntax. SDD is the overall Specification-Driven Development approach, not a separate specification type.
+
+The actual schema, deployment configuration, and source code remain authoritative where applicable. Markdown should state rules and link to those sources rather than duplicate volatile details.
 """,
-    "01_specs/backend.md": """# Backend Specification
-
-Record confirmed backend layering, API conventions, service boundaries, error handling, security, and observability rules.
-""",
-    "01_specs/frontend.md": """# Frontend Specification
-
-Record confirmed application structure, state ownership, routing, component boundaries, accessibility, and client-server interaction rules.
-""",
-    "01_specs/design.md": """# Design Specification
-
-Record confirmed UI/UX principles, design tokens source, accessibility requirements, and component usage rules.
-
-Do not invent design tokens or visual rules.
-""",
-    "01_domains/README.md": """# Domain Specifications
-
-Create one directory per confirmed business domain. Each domain contains flow.md and contracts.yaml.
-
-contracts.yaml maps domain features to code symbols and selected technical specs through optional spec_refs. Do not create domain assumptions during init.
-""",
-    "01_domains/relations/README.md": """# Cross-domain Relations
-
-Add only confirmed relationships between business domains.
-""",
-    "02_generated/README.md": """# Generated Code Facts
-
-Managed by rosetta scan. Generated files are observations from static analysis, not normative specifications. Do not edit them manually.
-""",
-    "03_work/README.md": """# Work Artifacts
-
-Create one directory per work_id with task.json (current status, priority, and next action), requirements.md, design_spec.json, and impact_brief.json. context_manifest.json is generated during context assembly; ledger.jsonl is append-only execution history.
-""",
+    "specifications/requirements/README.md": "# Requirements Specifications\n\nDefine why the change exists, intended outcomes, scope, exclusions, constraints, and acceptance obligations.\n",
+    "specifications/behavior/README.md": "# Behavior Specifications\n\nDefine externally observable behavior. Use scenarios, examples, decision tables, or state transitions as appropriate; Given/When/Then is optional.\n",
+    "specifications/data/README.md": "# Data Specifications\n\nDefine data ownership, integrity rules, schema policy, migration policy, transaction boundaries, and query conventions. Link to authoritative migrations or DDL.\n",
+    "specifications/interface/README.md": "# Interface Specifications\n\nDefine API, event, integration, compatibility, error, and versioning contracts.\n",
+    "specifications/technical/README.md": "# Technical Specifications\n\nDefine architecture, component responsibilities, runtime, framework, environment, and implementation constraints.\n",
+    "specifications/quality/README.md": "# Quality Specifications\n\nDefine measurable security, performance, reliability, accessibility, observability, and operational requirements.\n",
+    "specifications/verification/README.md": "# Verification Specifications\n\nDefine how requirements and behavior are checked, including test levels, evidence, and known limitations.\n",
+    "generated/README.md": "# Generated Code Facts\n\nManaged by rosetta scan. These files are observations from static analysis, not normative specifications. Do not edit them manually.\n",
+    "work/README.md": "# Work Artifacts\n\nOne directory per work_id contains task state, the original request, task-specific design/behavior artifacts, impact selection, context manifest, and append-only execution history.\n",
+    "graph/README.md": "# Specification Graph\n\nThe generated graph.json is built from specification frontmatter. Never edit it manually. The Markdown files are the source of truth.\n",
 }
