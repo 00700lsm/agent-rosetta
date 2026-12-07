@@ -190,7 +190,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "next":
             item = next_task(root_path(args.root), args.work_id)
             if item is None:
-                print("다음에 진행할 활성 태스크가 없습니다.")
+                print("진행 가능한 태스크가 없습니다. 차단된 태스크는 status/tasks에서 확인하세요.")
                 return 0
             print("다음 진행 제안")
             print(format_task(item))
