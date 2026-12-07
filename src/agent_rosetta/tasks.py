@@ -30,37 +30,6 @@ def _task_file(root: Path, work_id: str) -> Path:
     return work_path(root, work_id) / "task.json"
 
 
-def _infer_legacy(root: Path, work_id: str) -> dict[str, Any]:
-    folder = work_path(root, work_id)
-    status = "planned"
-    next_action = "요구사항과 작업 범위를 정리한다."
-    design_file = folder / "design_spec.json"
-    if design_file.is_file():
-        try:
-            design = json.loads(design_file.read_text(encoding="utf-8"))
-            approval = design.get("approval", {}) if isinstance(design, dict) else {}
-            if approval.get("status") == "approved":
-                status, next_action = "ready", "영향 범위를 분석하고 구현 컨텍스트를 구성한다."
-            else:
-                status, next_action = "awaiting_approval", "설계 명세를 검토하고 승인 여부를 결정한다."
-        except (OSError, json.JSONDecodeError):
-            status, next_action = "blocked", "손상된 design_spec.json을 확인한다."
-    if (folder / "context_manifest.json").is_file() and status == "ready":
-        status, next_action = "in_progress", "구현을 이어서 진행하고 검증한다."
-    return {
-        "schema_version": 1,
-        "work_id": work_id,
-        "title": work_id,
-        "status": status,
-        "priority": "normal",
-        "created_at": datetime.fromtimestamp(folder.stat().st_ctime, timezone.utc).isoformat(),
-        "updated_at": datetime.fromtimestamp(folder.stat().st_mtime, timezone.utc).isoformat(),
-        "next_action": next_action,
-        "blocked_reason": None,
-        "legacy": True,
-    }
-
-
 def create_task(root: Path, work_id: str, title: str, priority: str = "normal") -> dict[str, Any]:
     if priority not in PRIORITIES:
         raise ValueError(f"priority must be one of: {', '.join(PRIORITIES)}")
@@ -92,7 +61,7 @@ def get_task(root: Path, work_id: str) -> dict[str, Any]:
         raise ValueError(f"Task not found: {work_id}")
     path = _task_file(root, work_id)
     if not path.is_file():
-        return _infer_legacy(root, work_id)
+        raise ValueError(f"Task metadata not found: {path}")
     try:
         task = json.loads(path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as exc:
@@ -115,8 +84,6 @@ def update_task(
     blocked_reason: str | None = None,
 ) -> dict[str, Any]:
     task = get_task(root, work_id)
-    if task.get("legacy"):
-        task.pop("legacy", None)
     if status is not None:
         if status not in STATUSES:
             raise ValueError(f"status must be one of: {', '.join(STATUSES)}")
@@ -148,8 +115,7 @@ def update_task(
 
 
 def list_tasks(root: Path, include_closed: bool = False) -> list[dict[str, Any]]:
-    base = harness(root)
-    folder = base / ("03_work" if (base / "03_work").is_dir() else "work")
+    folder = harness(root) / "work"
     if not folder.is_dir():
         return []
     tasks = []
@@ -182,6 +148,4 @@ def format_task(task: dict[str, Any]) -> str:
     ]
     if task.get("blocked_reason"):
         lines.append(f"차단 사유: {task['blocked_reason']}")
-    if task.get("legacy"):
-        lines.append("참고: 기존 작업으로 task.json 없이 산출물에서 상태를 추정함")
     return "\n".join(lines)
