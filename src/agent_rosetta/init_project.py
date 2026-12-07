@@ -31,8 +31,4 @@ def initialize(path: Path | None = None) -> tuple[Path, list[str]]:
             continue
         target.write_text(content, encoding="utf-8", newline="\n")
         statuses.append(f"created {target.relative_to(root)}")
-    for directory in ("01_domains/relations", "02_generated", "03_work"):
-        target = harness / directory
-        _assert_no_symlink(root, target)
-        target.mkdir(parents=True, exist_ok=True)
     return root, statuses
