@@ -15,7 +15,7 @@
 <br/>
 
 [![Python](https://img.shields.io/badge/Python-3.10+-3776AB?logo=python&logoColor=white)](https://www.python.org/)
-[![Version](https://img.shields.io/badge/version-0.4.0-blue)](https://github.com/00700lsm/agent-rosetta)
+[![Version](https://img.shields.io/badge/version-0.5.0-blue)](https://github.com/00700lsm/agent-rosetta)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Status](https://img.shields.io/badge/status-prototype-orange)](docs/v0.1-design.md)
 
@@ -179,7 +179,7 @@ CLI 캐시 갱신과 프로젝트 내부 파일 갱신은 별개입니다. 먼�
 
 설치 시 기록한 해시와 현재 파일이 일치하는 경우에만 자동 갱신합니다. 사용자가 수정한 파일이나 관리 블록은 CONFLICT로 표시하고 보존합니다. 전체 명령과 버전 고정 방법은 docs/agent-integration.md를 참고하세요.
 
-## 🧰 v0.4 프로토타입 범위
+## 🧰 v0.5 프로토타입 범위
 
 | 기능 | 역할 |
 |---|---|
