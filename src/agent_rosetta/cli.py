@@ -10,7 +10,7 @@ from .core import (
 )
 from .init_project import initialize
 from .scanner import write_scan
-from .specs import build_graph, dependent_specs, write_graph
+from .specs import build_graph, impact_specs, write_graph
 from .tasks import create_task, format_task, get_task, list_tasks, next_task, update_task
 
 
@@ -77,6 +77,8 @@ def build_parser() -> argparse.ArgumentParser:
     context.add_argument("--work-id", required=True)
     context.add_argument("--root", type=Path, default=Path.cwd())
     context.add_argument("--token-budget", type=int)
+    context.add_argument("--no-references", action="store_true", help="Exclude 1-hop referenced specifications")
+    context.add_argument("--max-depth", type=int, help="Max depends_on depth for full-text inclusion")
 
 
     status = commands.add_parser("status", help="Show the current task or active task overview")
@@ -139,12 +141,19 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "spec":
             root = root_path(args.root)
             if args.action == "impact":
-                affected = dependent_specs(root, args.id)
+                affected = impact_specs(root, args.id)
                 print(f"Changed: {args.id}")
                 print("Downstream review required:")
-                for spec_id in affected:
-                    print(f"- {spec_id}")
-                if not affected:
+                any_found = False
+                for relation in ("depends_on", "verifies", "implements", "references"):
+                    items = affected.get(relation, [])
+                    if not items:
+                        continue
+                    any_found = True
+                    print(f"[{relation}]")
+                    for spec_id in items:
+                        print(f"- {spec_id}")
+                if not any_found:
                     print("- (none)")
                 return 0
             if args.action == "graph":
@@ -163,7 +172,15 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "context":
             if args.token_budget is not None and args.token_budget <= 0:
                 parser.error("--token-budget must be positive")
-            text, manifest, warnings = assemble_context(root_path(args.root), args.work_id, args.token_budget)
+            if args.max_depth is not None and args.max_depth < 0:
+                parser.error("--max-depth must be non-negative")
+            text, manifest, warnings = assemble_context(
+                root_path(args.root),
+                args.work_id,
+                args.token_budget,
+                include_references=not args.no_references,
+                max_depth=args.max_depth,
+            )
             for warning in warnings:
                 print(f"WARN: {warning}", file=sys.stderr)
             print(text, end="")

@@ -67,7 +67,20 @@ def record(root: Path, work_id: str, event: str, status: str, spec_revision: str
         stream.write(json.dumps(row, ensure_ascii=False, sort_keys=True) + "\n")
 
 
-def validate_impact(root: Path, work_id: str) -> tuple[list[str], list[str]]:
+def _first_heading(text: str) -> str | None:
+    body = text
+    if text.startswith("---\n"):
+        end = text.find("\n---\n", 4)
+        if end >= 0:
+            body = text[end + 5:]
+    for line in body.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("#"):
+            return stripped.lstrip("#").strip() or None
+    return None
+
+
+def validate_impact(root: Path, work_id: str, *, graph: Any | None = None) -> tuple[list[str], list[str]]:
     errors: list[str] = []
     warnings: list[str] = []
     folder = work_path(root, work_id)
@@ -85,28 +98,11 @@ def validate_impact(root: Path, work_id: str) -> tuple[list[str], list[str]]:
     if not isinstance(spec_ids, list) or not spec_ids or any(not isinstance(item, str) for item in spec_ids):
         errors.append("spec_ids must be a non-empty array of specification IDs")
         spec_ids = []
-    from .specs import build_graph
-    graph, graph_errors, _ = build_graph(root)
-    errors.extend(graph_errors)
-    nodes = {node["id"]: node for node in graph["nodes"]}
-    required = set(spec_ids)
-    changed = True
-    while changed:
-        changed = False
-        for spec_id in list(required):
-            node = nodes.get(spec_id)
-            if node is None:
-                errors.append(f"Unknown specification id in impact brief: {spec_id}")
-                required.remove(spec_id)
-                continue
-            for dependency in node["relations"]["depends_on"]:
-                if dependency not in required:
-                    required.add(dependency)
-                    changed = True
-    for spec_id in sorted(required):
-        node = nodes.get(spec_id)
-        if node and node["status"] != "approved":
-            errors.append(f"Specification is not approved: {spec_id} (status={node['status']})")
+    from .specs import DependencyView, SpecGraph
+    loaded_graph = graph if graph is not None else SpecGraph.load(root)
+    errors.extend(loaded_graph.errors)
+    view = DependencyView(loaded_graph)
+    errors.extend(view.approval_errors(spec_ids))
     targets, excluded = impact.get("targets", []), impact.get("excluded", [])
     if not isinstance(targets, list) or not isinstance(excluded, list):
         errors.append("targets and excluded must be arrays")
@@ -118,50 +114,119 @@ def validate_impact(root: Path, work_id: str) -> tuple[list[str], list[str]]:
     return errors, warnings
 
 
-def assemble_context(root: Path, work_id: str, token_budget: int | None = None) -> tuple[str, dict[str, Any], list[str]]:
-    errors, warnings = validate_impact(root, work_id)
+def assemble_context(
+    root: Path,
+    work_id: str,
+    token_budget: int | None = None,
+    *,
+    include_references: bool = True,
+    max_depth: int | None = None,
+) -> tuple[str, dict[str, Any], list[str]]:
+    from .specs import DependencyView, SpecGraph
+    graph = SpecGraph.load(root)
+    errors, warnings = validate_impact(root, work_id, graph=graph)
     if errors:
         raise ValueError("Context blocked: " + "; ".join(errors))
     base, work = harness(root), work_path(root, work_id)
     impact = read_json(work / "impact_brief.json")
-    from .specs import build_graph
-    graph, graph_errors, _ = build_graph(root)
-    if graph_errors:
-        raise ValueError("Specification graph invalid: " + "; ".join(graph_errors))
-    nodes = {node["id"]: node for node in graph["nodes"]}
-    required = set(impact["spec_ids"])
-    changed = True
-    while changed:
-        changed = False
-        for spec_id in list(required):
-            for dependency in nodes[spec_id]["relations"]["depends_on"]:
-                if dependency not in required:
-                    required.add(dependency)
-                    changed = True
-    governance = sorted((base / "governance").glob("*.md"))
-    specs = [base / nodes[spec_id]["path"] for spec_id in sorted(required)]
-    task = [work / name for name in ("requirements.md", "impact_brief.json") if (work / name).is_file()]
-    groups = [governance, specs, task]
+    view = DependencyView(graph)
+    selection = view.context_selection(
+        impact["spec_ids"],
+        include_references=include_references,
+        max_depth=max_depth,
+    )
+    governance = sorted((base / "governance").glob("*.md"), key=lambda item: item.relative_to(root).as_posix())
+    task_files = [work / name for name in ("requirements.md", "impact_brief.json") if (work / name).is_file()]
+
     parts: list[str] = []
     prefix: list[str] = []
     included: list[str] = []
-    for index, group in enumerate(groups):
-        for path in sorted(group, key=lambda item: item.relative_to(root).as_posix()):
+
+    if governance:
+        header = "\n## Governance\n"
+        parts.append(header)
+        prefix.append(header)
+        for path in governance:
+            rel = path.relative_to(root).as_posix()
+            part = f"\n===== BEGIN {rel} =====\n{path.read_text(encoding='utf-8').rstrip()}\n===== END {rel} =====\n"
+            parts.append(part)
+            prefix.append(part)
+            included.append(rel)
+
+    if selection["summarized"]:
+        header = "\n## Prerequisite Summaries (beyond max-depth)\n"
+        parts.append(header)
+        prefix.append(header)
+        for spec_id in selection["summarized"]:
+            node = graph.nodes[spec_id]
+            path = base / node["path"]
+            rel = path.relative_to(root).as_posix()
+            heading = _first_heading(path.read_text(encoding="utf-8"))
+            summary_lines = [
+                f"id: {node['id']}",
+                f"type: {node['type']} | status: {node['status']} | version: {node['version']}",
+                f"path: {rel}",
+            ]
+            if heading:
+                summary_lines.append(f"title: {heading}")
+            part = f"\n===== BEGIN SUMMARY {rel} =====\n" + "\n".join(summary_lines) + f"\n===== END SUMMARY {rel} =====\n"
+            parts.append(part)
+            prefix.append(part)
+            included.append(rel)
+
+    if selection["normative"]:
+        header = "\n## Normative Specifications (topological order)\n"
+        parts.append(header)
+        prefix.append(header)
+        for spec_id in selection["normative"]:
+            node = graph.nodes[spec_id]
+            path = base / node["path"]
+            rel = path.relative_to(root).as_posix()
+            part = f"\n===== BEGIN {rel} =====\n{path.read_text(encoding='utf-8').rstrip()}\n===== END {rel} =====\n"
+            parts.append(part)
+            prefix.append(part)
+            included.append(rel)
+
+    if selection["referenced"]:
+        header = "\n## Referenced Context (1-hop, non-normative)\n"
+        parts.append(header)
+        prefix.append(header)
+        for spec_id in selection["referenced"]:
+            node = graph.nodes[spec_id]
+            path = base / node["path"]
+            rel = path.relative_to(root).as_posix()
+            part = (
+                f"\n===== BEGIN REFERENCE {rel} (status={node['status']}) =====\n"
+                f"{path.read_text(encoding='utf-8').rstrip()}\n"
+                f"===== END REFERENCE {rel} =====\n"
+            )
+            parts.append(part)
+            prefix.append(part)
+            included.append(rel)
+
+    if task_files:
+        parts.append("\n## Task Artifacts\n")
+        for path in sorted(task_files, key=lambda item: item.relative_to(root).as_posix()):
             rel = path.relative_to(root).as_posix()
             part = f"\n===== BEGIN {rel} =====\n{path.read_text(encoding='utf-8').rstrip()}\n===== END {rel} =====\n"
             parts.append(part)
             included.append(rel)
-            if index <= 1:
-                prefix.append(part)
+
     context = "# agent-rosetta assembled context\n" + "".join(parts)
     raw, prefix_raw = context.encode("utf-8"), "".join(prefix).encode("utf-8")
     approx = (len(raw) + 3) // 4
     if token_budget is not None and approx > token_budget:
         warnings.append(f"Approximate token budget exceeded ({approx} > {token_budget}); content was not truncated.")
-    spec_revision = hashlib.sha256("".join((base / nodes[spec_id]["path"]).read_text(encoding="utf-8") for spec_id in sorted(required)).encode("utf-8")).hexdigest()
+    normative_all = selection["summarized"] + selection["normative"]
+    spec_revision = hashlib.sha256(
+        "".join((base / graph.nodes[spec_id]["path"]).read_text(encoding="utf-8") for spec_id in normative_all).encode("utf-8")
+    ).hexdigest()
     manifest = {
         "schema_version": "1.0", "work_id": work_id, "code_revision": impact.get("code_revision"),
         "spec_revision": spec_revision, "included_files": included, "excluded_files": [],
+        "normative_specs": selection["normative"],
+        "summarized_specs": selection["summarized"],
+        "referenced_specs": selection["referenced"],
         "serialization_version": "1.0", "prefix_hash": hashlib.sha256(prefix_raw).hexdigest(),
         "context_hash": hashlib.sha256(raw).hexdigest(), "byte_count": len(raw),
         "token_count": None, "approx_tokens": approx,

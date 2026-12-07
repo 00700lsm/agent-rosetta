@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 
 from agent_rosetta.init_project import initialize
-from agent_rosetta.scanner import scan
+from agent_rosetta.scanner import scan, write_scan
 
 
 class CoreTests(unittest.TestCase):
@@ -44,6 +44,17 @@ class CoreTests(unittest.TestCase):
             result = scan(root)
             self.assertTrue(any(x["name"] == "greet" for x in result["symbols"]["items"]))
             self.assertEqual(result["deps"]["imports"][0]["module"], "os")
+
+    def test_write_scan_outputs_to_generated_directory(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            initialize(root)
+            (root / "sample.py").write_text("def hello():\n    return 1\n", encoding="utf-8")
+            paths = write_scan(root)
+            self.assertEqual(len(paths), 3)
+            for path in paths:
+                self.assertEqual(path.parent, root / ".harness" / "generated")
+            self.assertFalse((root / ".harness" / "02_generated").exists())
 
 
 if __name__ == "__main__":

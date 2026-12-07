@@ -185,9 +185,12 @@ CLI 캐시 갱신과 프로젝트 내부 파일 갱신은 별개입니다. 먼�
 |---|---|
 | rosetta init | .harness/와 에이전트 지침/Skill 설치 |
 | rosetta update | 설치 해시를 기반으로 안전한 관리 파일 갱신 |
-| rosetta scan (내부) | Python AST 기반 정적 정보 추출 |\n| rosetta spec validate/graph/impact (내부) | 명세 메타데이터·참조·DAG 검증, 그래프 생성, 하위 영향 명세 조회 |
+| rosetta scan (내부) | Python AST 기반 정적 정보 추출 |
+| rosetta spec validate/graph/impact (내부) | 명세 메타데이터·참조·DAG 검증, 그래프 생성, 관계별 하위 영향 명세 조회 |
 | rosetta impact validate (내부) | 영향 분석 참조 검증 |
-| rosetta context (내부) | 승인된 명세와 선행 명세 기반 컨텍스트 구성 |\n| rosetta status / tasks / next | 현재 상태, 활성 태스크, 다음 진행 조회 |\n| rosetta task create/update | 태스크 상태·우선순위·다음 행동·차단 사유 관리 |
+| rosetta context (내부) | 승인된 명세(위상 정렬)와 1-hop 참고 명세 기반 컨텍스트 구성 |
+| rosetta status / tasks / next | 현재 상태, 활성 태스크, 다음 진행 조회 |
+| rosetta task create/update | 태스크 상태·우선순위·다음 행동·차단 사유 관리 |
 
 ## ⚠️ 검증의 한계
 
@@ -212,6 +215,6 @@ CLI 캐시 갱신과 프로젝트 내부 파일 갱신은 별개입니다. 먼�
 
 **Built around intent. Verified against behavior.**
 
-[Repository](https://github.com/00700lsm/agent-rosetta) · [Agent Integration](docs/agent-integration.md) · [Specification Graph](docs/specification-graph.md) · [Specification Graph](docs/specification-graph.md) · [MIT License](LICENSE)
+[Repository](https://github.com/00700lsm/agent-rosetta) · [Agent Integration](docs/agent-integration.md) · [Specification Graph](docs/specification-graph.md) · [MIT License](LICENSE)
 
 </div>

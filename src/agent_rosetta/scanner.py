@@ -98,7 +98,7 @@ def scan(root: Path) -> dict[str, Any]:
 
 def write_scan(root: Path) -> list[Path]:
     result = scan(root)
-    output = root / ".harness" / "02_generated"
+    output = root / ".harness" / "generated"
     output.mkdir(parents=True, exist_ok=True)
     paths = []
     for key, filename in (("symbols", "symbols.json"), ("deps", "deps.json"), ("interfaces", "interfaces.json")):

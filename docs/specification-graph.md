@@ -50,9 +50,14 @@ The Markdown document is the source of truth. `.harness/graph/graph.json` is gen
 
 ## Graph rules
 
-Only `depends_on` participates in DAG cycle detection and prerequisite traversal. Other relation types are traceability links, not ordering constraints.
+Relation behavior is defined per edge type via `EdgePolicy` (`DependencyView` and `ImpactView` operate over the same neutral `SpecGraph`):
 
-When a specification changes, inspect its downstream `depends_on` dependents. Do not automatically rewrite or mark them stale: determine whether their meaning is actually affected, then update status with evidence and review. The graph identifies candidates for revalidation; it does not prove semantic impact.
+- `depends_on`: acyclic (`acyclic=True`), blocks context assembly unless approved (`approval_gate=True`), included transitively in topological order (prerequisites first), and traversed transitively in `spec impact`.
+- `references`: cycles allowed (`acyclic=False`), does not block approval, included as 1-hop non-normative reference context by default (disable with `--no-references`), and reported directly in `spec impact`.
+- `implements`: acyclic (`acyclic=True`), traceability link; reported directly in `spec impact`.
+- `verifies`: acyclic (`acyclic=True`), verification link; reported directly in `spec impact`.
+
+When a specification changes, inspect its downstream `depends_on` dependents and direct `verifies`/`implements`/`references` candidates. Do not automatically rewrite or mark them stale: determine whether their meaning is actually affected, then update status with evidence and review. The graph identifies candidates for revalidation; it does not prove semantic impact.
 
 ## Context selection
 
@@ -68,14 +73,18 @@ The task's `impact_brief.json` may contain `spec_ids`:
 }
 ```
 
-Context assembly includes the selected specifications and their transitive `depends_on` prerequisites. It does not load every specification. The selected IDs are validated against the current Markdown source before assembly.
+Context assembly includes:
+1. Normative specifications: selected specifications and their transitive `depends_on` prerequisites in deterministic topological order (prerequisites before dependents). Use `--max-depth <n>` to summarize prerequisites deeper than `n` hops instead of including full text.
+2. Referenced context: direct 1-hop `references` from selected specifications in a separate non-normative section (omit with `--no-references`).
+
+It does not load every specification. The selected IDs and all transitive `depends_on` prerequisites must have `status: approved` before assembly.
 
 ## CLI
 
-- `rosetta spec validate`: validate frontmatter, unique IDs, relation targets, and dependency cycles.
+- `rosetta spec validate`: validate frontmatter, unique IDs, relation targets, and acyclic constraints.
 - `rosetta spec graph`: validate and generate `.harness/graph/graph.json`.
-- `rosetta spec impact --id <spec-id>`: list downstream specifications that should be reviewed after a change.
-- `rosetta context --work-id <id>`: assemble the approved task context, including selected specs and prerequisites.
+- `rosetta spec impact --id <spec-id>`: list downstream `depends_on` and direct `verifies`/`implements`/`references` review candidates.
+- `rosetta context --work-id <id> [--no-references] [--max-depth N]`: assemble the approved task context in topological order.
 
 ## Prototype limitations
 

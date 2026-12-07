@@ -2,28 +2,45 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from agent_rosetta.core import validate_impact
+from agent_rosetta.core import assemble_context, validate_impact
 from agent_rosetta.init_project import initialize
-from agent_rosetta.specs import build_graph, dependent_specs, write_graph
+from agent_rosetta.specs import build_graph, dependent_specs, impact_specs, write_graph
 
 
 class SpecificationGraphTests(unittest.TestCase):
-    def _spec(self, root: Path, folder: str, spec_id: str, spec_type: str, depends_on=None):
+    def _spec(
+        self,
+        root: Path,
+        folder: str,
+        spec_id: str,
+        spec_type: str,
+        depends_on=None,
+        *,
+        status: str = "approved",
+        references=None,
+        implements=None,
+        verifies=None,
+        body: str | None = None,
+    ):
         path = root / ".harness/specifications" / folder / f"{spec_id.split('.')[-1]}.md"
         path.parent.mkdir(parents=True, exist_ok=True)
-        dependencies = depends_on or []
-        refs = "\n".join(f"  - {item}" for item in dependencies)
+        def _fmt_list(name: str, items) -> str:
+            if not items:
+                return f"{name}: []\n"
+            return f"{name}:\n" + "\n".join(f"  - {item}" for item in items) + "\n"
+        content = body if body is not None else f"# {spec_id}\n"
         path.write_text(
             "---\n"
             f"id: {spec_id}\n"
             f"type: {spec_type}\n"
-            "status: approved\n"
-            "version: 1\n" +
-            (f"depends_on:\n{refs}\n" if refs else "depends_on: []\n") +
-            "references: []\n" +
-            "implements: []\n" +
-            "verifies: []\n" +
-            "---\n\n# " + spec_id + "\n",
+            f"status: {status}\n"
+            "version: 1\n"
+            + _fmt_list("depends_on", depends_on)
+            + _fmt_list("references", references)
+            + _fmt_list("implements", implements)
+            + _fmt_list("verifies", verifies)
+            + "---\n\n"
+            + content,
             encoding="utf-8",
         )
         return path
@@ -101,6 +118,113 @@ class SpecificationGraphTests(unittest.TestCase):
             )
             errors, _ = validate_impact(root, "login-flow")
             self.assertTrue(any("Unsupported impact brief field" in error for error in errors))
+
+    def test_references_allow_cycles_and_do_not_block_approval(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            initialize(root)
+            self._spec(root, "behavior", "behavior.order.checkout", "behavior",
+                       references=["behavior.payment.charge"])
+            self._spec(root, "behavior", "behavior.payment.charge", "behavior",
+                       status="proposed", references=["behavior.order.checkout"])
+            _, errors, _ = build_graph(root)
+            self.assertEqual(errors, [])
+            work = root / ".harness/work/checkout-flow"
+            work.mkdir(parents=True)
+            (work / "impact_brief.json").write_text(
+                '{"schema_version":"1.0","work_id":"checkout-flow",'
+                '"spec_ids":["behavior.order.checkout"],"targets":[],"excluded":[]}',
+                encoding="utf-8",
+            )
+            errors, _ = validate_impact(root, "checkout-flow")
+            self.assertEqual(errors, [])
+
+    def test_verifies_and_implements_reject_cycles(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            initialize(root)
+            self._spec(root, "verification", "verification.a", "verification", verifies=["verification.b"])
+            self._spec(root, "verification", "verification.b", "verification", verifies=["verification.a"])
+            _, errors, _ = build_graph(root)
+            self.assertTrue(any("verifies cycle detected" in error for error in errors))
+
+    def test_impact_view_collects_all_relation_types(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            initialize(root)
+            self._spec(root, "data", "data.order.schema", "data")
+            self._spec(root, "behavior", "behavior.order.checkout", "behavior",
+                       depends_on=["data.order.schema"])
+            self._spec(root, "interface", "interface.order.api", "interface",
+                       depends_on=["behavior.order.checkout"])
+            self._spec(root, "behavior", "behavior.settlement.daily", "behavior",
+                       references=["data.order.schema"])
+            self._spec(root, "technical", "technical.order.store", "technical",
+                       implements=["data.order.schema"])
+            self._spec(root, "verification", "verification.order.e2e", "verification",
+                       verifies=["data.order.schema"])
+            impact = impact_specs(root, "data.order.schema")
+            self.assertEqual(impact["depends_on"], ["behavior.order.checkout", "interface.order.api"])
+            self.assertEqual(impact["references"], ["behavior.settlement.daily"])
+            self.assertEqual(impact["implements"], ["technical.order.store"])
+            self.assertEqual(impact["verifies"], ["verification.order.e2e"])
+
+    def test_context_assembly_uses_topological_order_and_one_hop_references(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            initialize(root)
+            self._spec(root, "requirements", "requirements.order.create", "requirements")
+            self._spec(root, "behavior", "behavior.order.create", "behavior",
+                       depends_on=["requirements.order.create"],
+                       references=["quality.ux.flow"])
+            self._spec(root, "quality", "quality.ux.flow", "quality",
+                       status="proposed", references=["technical.theme.tokens"])
+            self._spec(root, "technical", "technical.theme.tokens", "technical")
+            work = root / ".harness/work/order-work"
+            work.mkdir(parents=True)
+            (work / "impact_brief.json").write_text(
+                '{"schema_version":"1.0","work_id":"order-work",'
+                '"spec_ids":["behavior.order.create"],"targets":[],"excluded":[]}',
+                encoding="utf-8",
+            )
+            text, manifest, _ = assemble_context(root, "order-work")
+            self.assertEqual(manifest["normative_specs"], ["requirements.order.create", "behavior.order.create"])
+            self.assertEqual(manifest["referenced_specs"], ["quality.ux.flow"])
+            req_pos = text.index("specifications/requirements/create.md")
+            beh_pos = text.index("specifications/behavior/create.md")
+            ref_pos = text.index("BEGIN REFERENCE .harness/specifications/quality/flow.md")
+            self.assertLess(req_pos, beh_pos)
+            self.assertLess(beh_pos, ref_pos)
+            self.assertNotIn("specifications/technical/tokens.md", text)
+            self.assertNotIn("technical.theme.tokens", manifest["referenced_specs"])
+
+            text_no_ref, manifest_no_ref, _ = assemble_context(root, "order-work", include_references=False)
+            self.assertEqual(manifest_no_ref["referenced_specs"], [])
+            self.assertNotIn("BEGIN REFERENCE", text_no_ref)
+
+    def test_context_assembly_max_depth_summarizes_deeper_prerequisites(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            initialize(root)
+            self._spec(root, "requirements", "requirements.root", "requirements",
+                       body="# Root Overview\n\nSECRET_ROOT_BODY_DETAIL\n")
+            self._spec(root, "requirements", "requirements.mid", "requirements",
+                       depends_on=["requirements.root"])
+            self._spec(root, "behavior", "behavior.leaf", "behavior",
+                       depends_on=["requirements.mid"])
+            work = root / ".harness/work/depth-work"
+            work.mkdir(parents=True)
+            (work / "impact_brief.json").write_text(
+                '{"schema_version":"1.0","work_id":"depth-work",'
+                '"spec_ids":["behavior.leaf"],"targets":[],"excluded":[]}',
+                encoding="utf-8",
+            )
+            text, manifest, _ = assemble_context(root, "depth-work", max_depth=1)
+            self.assertEqual(manifest["normative_specs"], ["requirements.mid", "behavior.leaf"])
+            self.assertEqual(manifest["summarized_specs"], ["requirements.root"])
+            self.assertIn("BEGIN SUMMARY .harness/specifications/requirements/root.md", text)
+            self.assertIn("title: Root Overview", text)
+            self.assertNotIn("SECRET_ROOT_BODY_DETAIL", text)
 
 
 if __name__ == "__main__":

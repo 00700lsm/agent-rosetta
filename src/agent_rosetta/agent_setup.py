@@ -46,12 +46,13 @@ Read the command argument after `/rosetta`:
 ## Start procedure
 
 1. Read `.harness/governance/principles.md` and the relevant project instructions.
-2. Load `references/start.md` and `references/verify.md`. Specifications are typed project artifacts; BDD is an optional behavior-specification technique, while SDD names the overall development approach.
-3. Determine whether this is a new task or continuation. Reuse the existing work item when the intent is continuous; do not create a new work ID for every follow-up.
-4. Create or update `.harness/work/<work-id>/task.json` through `rosetta task create/update`. Keep title, status, priority, next_action, and blocked_reason current. Preserve the original request in `requirements.md`.
-5. Orchestrate Requirement → Specifications → Review/Approval → Route → Context → Implement → Verify → Record. Update task status at phase transitions and after blockers or verification outcomes.
-6. Stop for user input only when a material ambiguity or explicit specification approval is required. Do not implement selected specifications unless they and their transitive prerequisites have status: approved.
-7. Report what changed, current task state, next action, what was actually verified, and what remains unresolved.
+2. Load `references/start.md` and `references/verify.md`. Start from the end-to-end business process (BDD perspective) so screens and steps stay cohesive, while authoring separate typed specifications (`requirements`, `data`, `interface`, `technical`, `quality`, `verification`) and keeping decision history.
+3. If foundational project specs (`technical/`, `data/`) are not defined yet, inspect the repo and confirm the baseline tech stack, DB/query conventions, and migration strategy (e.g., Flyway, Alembic, Prisma) before feature design.
+4. Determine whether this is a new task or continuation. Reuse the existing work item when the intent is continuous; do not create a new work ID for every follow-up.
+5. Create or update `.harness/work/<work-id>/task.json` through `rosetta task create/update`. Keep title, status, priority, next_action, and blocked_reason current. Preserve the original request in `requirements.md`.
+6. Orchestrate Requirement → Baseline Check → Business Process (BDD) & Typed Specifications → Review/Approval → Route → Context → Implement → Verify → Record. Update task status at phase transitions and after blockers or verification outcomes.
+7. Stop for user input only when a material ambiguity or explicit specification approval is required. Do not implement selected specifications unless they and their transitive prerequisites have status: approved.
+8. Report what changed, current task state, next action, what was actually verified, and what remains unresolved.
 
 ## Operating rules
 
@@ -202,26 +203,31 @@ Each work item has task metadata beside its original request and task-specific a
 
 Statuses: planned, designing, awaiting_approval, ready, in_progress, blocked, verifying, completed, cancelled.
 
-## 1. Capture requirements
+## 1. Capture requirements & check project baseline
 
 - Preserve the user's request in the active work directory's requirements.md.
 - Identify outcomes, scope, exclusions, constraints, actors, and unresolved questions.
 - Separate confirmed facts, assumptions, proposals, and open questions.
+- **Initial baseline check**: If foundational specifications under `.harness/specifications/technical/` or `.harness/specifications/data/` are not yet defined, inspect existing manifests, config, migration folders, and source code first, then ask the user for anything unconfirmed before designing features:
+  - Tech stack (`technical/`): language, runtime, framework, architecture/module conventions, build & test tooling.
+  - Data & migration (`data/`): database engine, schema ownership, query style (ORM, query builder, raw SQL), and migration strategy (e.g., Flyway, Liquibase, Alembic, Prisma, SQL scripts).
 - Ask one focused question when ambiguity changes business meaning, security, permissions, data integrity, compatibility, or irreversible side effects.
 
-## 2. Create typed specifications
+## 2. Define business process (BDD) & typed specifications
 
-Use atomic Markdown documents under .harness/specifications/:
+Author specifications in two complementary parts so features stay grounded in a cohesive user/business process instead of becoming fragmented screens or isolated functions:
 
-- requirements/: outcomes, scope, constraints, acceptance obligations
-- behavior/: observable behavior, scenarios, state transitions, exceptions
-- data/: data ownership, schema constraints, migration and query policy
-- interface/: API, event, integration, error, and compatibility contracts
-- technical/: architecture, component responsibilities, runtime and implementation constraints
-- quality/: security, performance, reliability, accessibility, operations
-- verification/: checks and evidence that verify other specifications
-
-BDD is an optional technique for describing behavior. Given/When/Then is useful when it clarifies a scenario, but is not mandatory. Do not treat BDD as a separate specification layer beside SDD. Specification-Driven Development is the overall approach.
+1. **Business process first (`behavior/`, BDD perspective)**:
+   - Map the end-to-end domain flow first: entry point, actor goals, step-by-step screen/action transitions, next actions, and exception/recovery paths.
+   - Use BDD scenarios (Given/When/Then) or state-transition flows to make observable process continuity explicit.
+2. **Supporting typed specifications separately (only what the task needs)**:
+   - `requirements/`: outcomes, scope, exclusions, constraints, acceptance obligations
+   - `behavior/`: end-to-end business processes, BDD scenarios, state transitions, exceptions
+   - `data/`: data ownership, schema constraints, migration strategy (e.g., Flyway, Alembic, Prisma), query conventions
+   - `interface/`: API, event, integration, error, and compatibility contracts
+   - `technical/`: tech stack, architecture, component responsibilities, runtime and implementation constraints
+   - `quality/`: security, performance, reliability, accessibility, UX flow consistency, operations
+   - `verification/`: checks and evidence that verify other specifications
 
 Each normative specification must have YAML frontmatter:
 
@@ -239,7 +245,12 @@ verifies: []
 ---
 ```
 
-IDs are stable and globally unique. depends_on lists prerequisites; graph direction is prerequisite → dependent. references is informational and does not impose ordering. implements and verifies express traceability, not dependency order. Do not create empty speculative specs; create only what the task needs.
+- IDs are stable and globally unique.
+- `depends_on` lists strict upstream prerequisites (DAG, approval-gated, assembled in topological order).
+- `references` links adjacent business processes, shared UX/navigation flows, or cross-cutting rules (cycles allowed, non-blocking, included as 1-hop reference context by default).
+- `implements` and `verifies` express realization and verification traceability and participate in reverse impact analysis.
+- **Revision history**: Include a concise `## History` section at the bottom of each specification recording date/version, what changed, why, and the related `work_id` whenever a spec is created or revised. Keep `.harness/work/<work-id>/ledger.jsonl` as the append-only execution and approval log.
+- Do not create empty speculative specs; create only what the baseline or task needs.
 
 Keep authoritative sources authoritative: link to migrations/DDL, OpenAPI definitions, package manifests, deployment files, and source code rather than duplicating volatile facts in Markdown.
 
@@ -259,7 +270,7 @@ Typed Markdown specifications are the only normative design artifacts. Set statu
 - Select relevant specification IDs in impact_brief.json under spec_ids.
 - Run rosetta spec impact --id <spec-id> to inspect downstream specifications when changing an existing specification.
 - Run rosetta impact validate and rosetta context when available.
-- Context assembly includes selected specifications and their depends_on prerequisites. Do not load the entire specification library by default.
+- Context assembly includes selected specifications and their `depends_on` prerequisites in topological order, plus 1-hop `references` in a separate non-normative section by default (use `--no-references` to omit or `--max-depth N` to summarize deep prerequisites). Do not load the entire specification library by default.
 
 ## 5. Implement
 
