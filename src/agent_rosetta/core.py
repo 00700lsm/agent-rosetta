@@ -28,7 +28,10 @@ def harness(root: Path) -> Path:
 def work_path(root: Path, work_id: str) -> Path:
     if not WORK_ID_RE.fullmatch(work_id):
         raise ValueError("Invalid work_id: use 1-64 letters, numbers, dots, underscores, or hyphens")
-    return harness(root) / "03_work" / work_id
+    base = harness(root)
+    # Preserve projects initialized by older releases; fresh scaffolds use work/.
+    folder = "03_work" if (base / "03_work").is_dir() else "work"
+    return base / folder / work_id
 
 
 def read_json(path: Path) -> dict[str, Any]:
@@ -184,10 +187,22 @@ def validate_impact(root: Path, work_id: str) -> tuple[list[str], list[str]]:
         errors.append("design_ref must be design_spec.json")
 
     specs, domains, generated = (impact.get(k, []) for k in ("specs", "domains", "generated"))
+    spec_ids = impact.get("spec_ids", [])
+    if not isinstance(spec_ids, list) or any(not isinstance(item, str) for item in spec_ids):
+        errors.append("spec_ids must be an array of specification IDs")
+        spec_ids = []
+    if spec_ids:
+        from .specs import build_graph
+        graph, graph_errors, _ = build_graph(root)
+        errors.extend(graph_errors)
+        known = {node["id"] for node in graph["nodes"]}
+        for spec_id in spec_ids:
+            if spec_id not in known:
+                errors.append(f"Unknown specification id in impact brief: {spec_id}")
     for field, values in (("specs", specs), ("domains", domains), ("generated", generated)):
         if not isinstance(values, list) or any(not isinstance(x, str) for x in values):
             errors.append(f"{field} must be an array of strings")
-    specs_dir = harness(root) / "01_specs"
+    specs_dir = harness(root) / "01_specs"  # legacy compatibility
     for name in specs if isinstance(specs, list) else []:
         if not (specs_dir / f"{name}.md").is_file():
             errors.append(f"Missing spec file: 01_specs/{name}.md")
@@ -233,13 +248,32 @@ def assemble_context(root: Path, work_id: str, token_budget: int | None = None) 
         raise ValueError("Context blocked: " + "; ".join(design_errors + impact_errors))
     base, work = harness(root), work_path(root, work_id)
     impact = read_json(work / "impact_brief.json")
-    static = sorted((base / "00_static").glob("*.md"))
+    static = sorted((base / "governance").glob("*.md"))
+    static.extend(sorted((base / "00_static").glob("*.md")))
     specs = [base / "01_specs" / f"{x}.md" for x in sorted(impact.get("specs", []))]
+    selected_ids = impact.get("spec_ids", [])
+    if selected_ids:
+        from .specs import build_graph
+        graph, graph_errors, _ = build_graph(root)
+        if graph_errors:
+            raise ValueError("Specification graph invalid: " + "; ".join(graph_errors))
+        nodes = {node["id"]: node for node in graph["nodes"]}
+        required = set(selected_ids)
+        changed = True
+        while changed:
+            changed = False
+            for spec_id in list(required):
+                for dependency in nodes[spec_id]["relations"]["depends_on"]:
+                    if dependency not in required:
+                        required.add(dependency)
+                        changed = True
+        specs.extend(base / nodes[spec_id]["path"] for spec_id in sorted(required))
     domains: list[Path] = []
     for name in sorted(impact.get("domains", [])):
         domain = base / "01_domains" / name
         domains.extend(p for p in (domain / "flow.md", domain / "contracts.yaml") if p.is_file())
     generated = [base / "02_generated" / x for x in sorted(impact.get("generated", []))]
+    generated.extend(base / "generated" / x for x in sorted(impact.get("generated", [])))
     task = [work / x for x in ("requirements.md", "design_spec.json", "impact_brief.json") if (work / x).is_file()]
     groups = [static, specs, domains, generated, task]
     parts: list[str] = []
