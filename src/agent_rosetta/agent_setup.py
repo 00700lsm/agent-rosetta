@@ -50,7 +50,7 @@ Read the command argument after `/rosetta`:
 3. Determine whether this is a new task or continuation. Reuse the existing work item when the intent is continuous; do not create a new work ID for every follow-up.
 4. Create or update `.harness/work/<work-id>/task.json` through `rosetta task create/update`. Keep title, status, priority, next_action, and blocked_reason current. Preserve the original request in `requirements.md`.
 5. Orchestrate Requirement → Specifications → Review/Approval → Route → Context → Implement → Verify → Record. Update task status at phase transitions and after blockers or verification outcomes.
-6. Stop for user input only when a material ambiguity or explicit design approval is required. Do not implement selected specifications unless they and their transitive prerequisites have status: approved.
+6. Stop for user input only when a material ambiguity or explicit specification approval is required. Do not implement selected specifications unless they and their transitive prerequisites have status: approved.
 7. Report what changed, current task state, next action, what was actually verified, and what remains unresolved.
 
 ## Operating rules
@@ -82,7 +82,7 @@ For feature work, bug fixes, refactoring, and behavior changes, invoke
 `/rosetta start` and follow .agents/skills/rosetta/SKILL.md.
 
 The Skill coordinates the full workflow. Do not ask the user to run internal
-scan, spec, design, impact, or context CLI commands.
+scan, spec, impact, or context CLI commands.
 {END}"""
 
 CLAUDE_BLOCK = f"""{BEGIN}
@@ -296,7 +296,7 @@ Choose only layers relevant to the change, but explain important omissions.
 - Distinguish PASS, FAIL, SKIPPED, and BLOCKED.
 - If a test cannot run due to environment or missing dependencies, report that limitation.
 - A passing test suite does not prove all business behavior is correct.
-- Structural validation, static scanning, and approval hashes are not semantic proof or authenticated signatures.
+- Structural validation and static scanning are not semantic proof. The `approved` status records human review; it is not a cryptographic signature.
 - Do not claim coverage for scenarios that have no corresponding test or observed manual check.
 
 ## Completion criteria
