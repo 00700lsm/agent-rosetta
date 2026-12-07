@@ -10,6 +10,7 @@ from .core import (
 )
 from .init_project import initialize
 from .scanner import write_scan
+from .tasks import create_task, format_task, get_task, list_tasks, next_task, update_task
 
 
 def report(errors: list[str], warnings: list[str]) -> int:
@@ -76,6 +77,35 @@ def build_parser() -> argparse.ArgumentParser:
     context.add_argument("--root", type=Path, default=Path.cwd())
     context.add_argument("--token-budget", type=int)
 
+
+    status = commands.add_parser("status", help="Show the current task or active task overview")
+    status.add_argument("--work-id")
+    status.add_argument("--root", type=Path, default=Path.cwd())
+
+    tasks = commands.add_parser("tasks", help="List active tasks")
+    tasks.add_argument("--all", action="store_true", help="Include completed and cancelled tasks")
+    tasks.add_argument("--root", type=Path, default=Path.cwd())
+
+    next_cmd = commands.add_parser("next", help="Suggest the next actionable task")
+    next_cmd.add_argument("--work-id")
+    next_cmd.add_argument("--root", type=Path, default=Path.cwd())
+
+    task = commands.add_parser("task", help="Manage persistent task metadata")
+    task_actions = task.add_subparsers(dest="action", required=True)
+    task_create = task_actions.add_parser("create", help="Create a task record")
+    task_create.add_argument("--work-id", required=True)
+    task_create.add_argument("--title", default="")
+    task_create.add_argument("--priority", choices=("low", "normal", "high", "urgent"), default="normal")
+    task_create.add_argument("--root", type=Path, default=Path.cwd())
+    task_update = task_actions.add_parser("update", help="Update task status and next action")
+    task_update.add_argument("--work-id", required=True)
+    task_update.add_argument("--title")
+    task_update.add_argument("--status", choices=("planned", "designing", "awaiting_approval", "ready", "in_progress", "blocked", "verifying", "completed", "cancelled"))
+    task_update.add_argument("--priority", choices=("low", "normal", "high", "urgent"))
+    task_update.add_argument("--next-action")
+    task_update.add_argument("--blocked-reason")
+    task_update.add_argument("--root", type=Path, default=Path.cwd())
+
     return parser
 
 
@@ -130,6 +160,53 @@ def main(argv: list[str] | None = None) -> int:
             print(text, end="")
             print(f"\nManifest: .harness/03_work/{args.work_id}/context_manifest.json", file=sys.stderr)
             print(f"prefix_hash: {manifest['prefix_hash']}", file=sys.stderr)
+            return 0
+
+
+        if args.command == "status":
+            root = root_path(args.root)
+            if args.work_id:
+                print(format_task(get_task(root, args.work_id)))
+            else:
+                active = list_tasks(root)
+                if not active:
+                    print("진행 중인 태스크가 없습니다.")
+                else:
+                    for item in active:
+                        print(format_task(item))
+                        print()
+            return 0
+
+        if args.command == "tasks":
+            active = list_tasks(root_path(args.root), include_closed=args.all)
+            if not active:
+                print("태스크가 없습니다.")
+            else:
+                for item in active:
+                    print(format_task(item))
+                    print()
+            return 0
+
+        if args.command == "next":
+            item = next_task(root_path(args.root), args.work_id)
+            if item is None:
+                print("다음에 진행할 활성 태스크가 없습니다.")
+                return 0
+            print("다음 진행 제안")
+            print(format_task(item))
+            return 0
+
+        if args.command == "task":
+            root = root_path(args.root)
+            if args.action == "create":
+                item = create_task(root, args.work_id, args.title, args.priority)
+            else:
+                item = update_task(
+                    root, args.work_id, status=args.status, priority=args.priority,
+                    title=args.title, next_action=args.next_action,
+                    blocked_reason=args.blocked_reason,
+                )
+            print(format_task(item))
             return 0
 
     except (ValueError, OSError, UnicodeError) as exc:
