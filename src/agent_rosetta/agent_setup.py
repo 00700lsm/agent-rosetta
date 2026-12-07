@@ -187,6 +187,32 @@ REFERENCE_FILES = {
 
 Run one coherent task from the user's request to recorded verification. The user should not need to coordinate the internal CLI commands.
 
+## Task lifecycle
+
+Each work item has a `task.json` beside its requirements and design artifacts. Treat it as the current operational snapshot; `ledger.jsonl` remains the append-only event history.
+
+Statuses:
+- `planned`: task captured, not yet designed.
+- `designing`: requirements and BDD/SDD are being prepared.
+- `awaiting_approval`: design is waiting for explicit user approval.
+- `ready`: approved and routed; ready to implement.
+- `in_progress`: implementation is underway.
+- `blocked`: progress requires a user decision or external condition; record why.
+- `verifying`: implementation is complete and checks are running.
+- `completed`: approved scope implemented and relevant verification completed.
+- `cancelled`: user explicitly stopped the task.
+
+Priorities are `low`, `normal`, `high`, and `urgent`. Keep `next_action` concrete and executable, not a vague phase label. Keep `blocked_reason` populated only while status is `blocked`.
+
+Use:
+- `rosetta task create --work-id <id> --title <title>` for a new task.
+- `rosetta task update --work-id <id> --status <status> --next-action <action>` after meaningful transitions.
+- `rosetta status [--work-id <id>]` for a read-only status view.
+- `rosetta tasks` to list active work.
+- `rosetta next [--work-id <id>]` to identify the next active task.
+
+For older work folders without `task.json`, the CLI infers a provisional status from existing artifacts. Do not treat inferred status as authoritative; create metadata when the task is resumed.
+
 ## 1. Requirement
 
 - Identify whether this is a new task or a continuation. Reuse the existing work item when the intent is continuous.
