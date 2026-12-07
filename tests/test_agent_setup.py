@@ -17,7 +17,7 @@ class AgentSetupTests(unittest.TestCase):
             self.assertTrue((root / "AGENTS.md").is_file())
             self.assertTrue((root / ".agents/skills/rosetta/SKILL.md").is_file())
             self.assertTrue((root / ".agents/skills/rosetta/references/start.md").is_file())
-            self.assertTrue((root / ".agents/skills/rosetta/references/bdd.md").is_file())
+            self.assertTrue((root / ".agents/skills/rosetta/references/verify.md").is_file())
             skill = (root / ".agents/skills/rosetta/SKILL.md").read_text(encoding="utf-8")
             self.assertIn("/rosetta start", skill)
             self.assertNotIn("rosetta design validate --work-id", skill)
@@ -25,7 +25,7 @@ class AgentSetupTests(unittest.TestCase):
             self.assertTrue((root / ".claude/skills/rosetta/references/start.md").is_file())
             self.assertTrue((root / ".cursor/rules/rosetta.mdc").is_file())
             self.assertTrue((root / ".cursor/skills/rosetta/references/verify.md").is_file())
-            self.assertTrue((root / ".harness/00_static/rail.md").is_file())
+            self.assertTrue((root / ".harness/governance/principles.md").is_file())
             self.assertFalse((root / "GEMINI.md").exists())
 
     def test_existing_instruction_file_is_preserved_and_managed_block_appended(self):
@@ -93,7 +93,7 @@ class AgentSetupTests(unittest.TestCase):
             outside = root / "outside"
             outside.mkdir()
             (root / ".harness").mkdir()
-            (root / ".harness/00_static").symlink_to(outside, target_is_directory=True)
+            (root / ".harness/specifications").symlink_to(outside, target_is_directory=True)
             with self.assertRaises(ValueError):
                 initialize(root)
             self.assertEqual(list(outside.iterdir()), [])
@@ -107,7 +107,7 @@ class AgentSetupTests(unittest.TestCase):
             self.assertEqual(state["schema_version"], 1)
             self.assertIn(".agents/skills/rosetta/SKILL.md", state["files"])
             self.assertIn(".agents/skills/rosetta/references/start.md", state["files"])
-            self.assertIn(".harness/00_static/rail.md", state["files"])
+            self.assertIn(".harness/governance/principles.md", state["files"])
             self.assertIn("AGENTS.md", state["blocks"])
 
 
