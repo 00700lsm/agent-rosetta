@@ -17,7 +17,7 @@
 [![Python](https://img.shields.io/badge/Python-3.10+-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![Version](https://img.shields.io/badge/version-0.5.0-blue)](https://github.com/00700lsm/agent-rosetta)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
-[![Status](https://img.shields.io/badge/status-prototype-orange)](docs/v0.1-design.md)
+[![Status](https://img.shields.io/badge/status-prototype-orange)](docs/specification-graph.md)
 
 <br/>
 
