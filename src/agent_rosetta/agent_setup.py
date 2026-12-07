@@ -46,7 +46,7 @@ Read the command argument after `/rosetta`:
 ## Start procedure
 
 1. Read `.harness/00_static/rail.md` and the relevant project instructions.
-2. Load `references/start.md`; load BDD/SDD/DDD/verification references when relevant.
+2. Load `references/start.md` and `references/verify.md`. BDD and SDD are separate design layers described in the start procedure; they are not separate Skills or peer workflow commands.
 3. Determine whether this is a new task or continuation. Reuse the existing work item when the intent is continuous; do not create a new work ID for every follow-up.
 4. Create or update `.harness/03_work/<work-id>/task.json` through `rosetta task create/update`. Keep title, status, priority, next_action, and blocked_reason current. Preserve the original request in `requirements.md`.
 5. Orchestrate Requirement → Design → Review → Route → Context → Implement → Verify → Record. Update task status at phase transitions and after blockers or verification outcomes.
@@ -238,9 +238,12 @@ For older work folders without `task.json`, the CLI infers a provisional status 
 - Preserve the user's request verbatim in `.harness/03_work/<work-id>/requirements.md`; retain relevant follow-up clarifications as dated/additional entries rather than silently rewriting the original.
 - Read only relevant static rules, technical specs, and domain flows. Treat absent information as unknown.
 
-## 2. Design
+## 2. Design — separate behavior and solution layers
 
-- Convert the request into an outcome, scope, exclusions, constraints, and observable BDD scenarios.
+### 2.1 Behavior specification (BDD)
+
+- Convert the request into an outcome, scope, exclusions, constraints, and observable Given/When/Then scenarios.
+- Store the behavior specification in `design_spec.json`. It describes what the product must do, not how the code will be structured.
 - Include normal, boundary, failure, permission, and regression paths where applicable.
 - Separate confirmed facts, assumptions, proposed decisions, and open questions.
 - Ask one focused question if an unresolved point changes business meaning, acceptance criteria, security, permissions, data loss, or irreversible side effects.
@@ -285,118 +288,6 @@ Summarize:
 - approved scenarios and their verification status;
 - commands actually executed and results;
 - unresolved risks, assumptions, or follow-up work.
-""",
-    "bdd.md": """# BDD — Behavior Specification
-
-## Goal
-
-Describe externally observable behavior in the user's domain language before choosing implementation details.
-
-## Scenario format
-
-Use Given / When / Then:
-
-- **Given**: relevant initial state and preconditions.
-- **When**: user or system action.
-- **Then**: observable outcome, including persisted state or emitted side effects when relevant.
-
-Prefer one behavior per scenario. Use concrete examples and avoid implementation-specific assertions unless they are part of an explicit technical constraint.
-
-## Coverage prompts
-
-Consider:
-- successful and unsuccessful paths;
-- empty, missing, malformed, duplicate, and boundary inputs;
-- authorization and role differences;
-- state transitions and repeated requests;
-- external dependency failure and retry behavior;
-- concurrency or ordering where meaningful;
-- data persistence, rollback, and side effects;
-- compatibility and regression behavior.
-
-## Traceability
-
-Every material requirement should map to one or more scenarios. Every scenario should map to an implementation target and a verification method. Mark any unmapped item explicitly; do not invent coverage.
-
-## Uncertainty
-
-Label content as:
-- Confirmed — supported by user input or inspected project evidence.
-- Assumption — a reversible interpretation chosen to proceed.
-- Proposal — a design choice awaiting user approval.
-- Open question — cannot safely be resolved without user input.
-
-BDD scenarios are an executable-specification aid, not a guarantee that tests fully represent business intent.
-""",
-    "sdd.md": """# SDD — Design Specification
-
-## Purpose
-
-Translate approved behavior into a concise, reviewable design without prematurely committing to unnecessary implementation details.
-
-## Required sections
-
-1. Objective and non-goals
-2. Scope and exclusions
-3. BDD scenario references
-4. Relevant existing components and evidence
-5. Proposed behavior and component responsibilities
-6. Data and state changes
-7. Interfaces, contracts, and compatibility
-8. Failure handling and side effects
-9. Security and permission considerations
-10. Migration or rollout considerations, when applicable
-11. Verification plan
-12. Assumptions and unresolved decisions
-
-## Design rules
-
-- Prefer existing project patterns unless evidence shows they are unsuitable.
-- Distinguish current-state observations from proposed changes.
-- Record affected interfaces and consumers; do not assume a local change is isolated.
-- Keep design proportional to risk and scope.
-- Do not treat a generated symbol/dependency report as a complete architecture model.
-- Do not claim formal proof from structural validation.
-
-The design is a proposal until the user approves it. Changes to approved behavior require renewed review when they materially alter scope or outcomes.
-""",
-    "ddd.md": """# DDD — Domain and Flow Modeling
-
-## Purpose
-
-Preserve the meaning and relationships of the target product's domain independently from the sequence used to implement changes.
-
-## Domain Flow
-
-Describe how the product or business process should behave:
-- actors and responsibilities;
-- domain concepts and their meanings;
-- lifecycle/state transitions;
-- business rules and invariants;
-- events, commands, and observable outcomes;
-- relationships and dependencies between concepts;
-- exceptional and prohibited transitions.
-
-Use the vocabulary already established by the project. Identify synonyms or ambiguous terms rather than silently merging concepts.
-
-## Contracts
-
-Capture stable expectations between components or external parties:
-- inputs and outputs;
-- preconditions and postconditions;
-- invariants;
-- error behavior;
-- compatibility expectations;
-- mapping from domain behavior to code symbols, where evidence exists.
-
-## Boundaries
-
-- Domain Flow describes product behavior.
-- Development Rail describes the order and control of development work.
-- A knowledge graph records entities and relations; an ontology additionally formalizes concepts, categories, and constraints. Do not label a simple relation map as a formal ontology.
-- Model only what is useful and supported by evidence. Do not create abstractions for their own sake.
-
-When code and domain documentation disagree, report the discrepancy and seek a decision if it affects intended behavior.
 """,
     "verify.md": """# Verification — Evidence and Limits
 
