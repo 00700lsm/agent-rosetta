@@ -186,7 +186,7 @@ CLI 캐시 갱신과 프로젝트 내부 파일 갱신은 별개입니다. 먼�
 | rosetta init | .harness/와 에이전트 지침/Skill 설치 |
 | rosetta update | 설치 해시를 기반으로 안전한 관리 파일 갱신 |
 | rosetta scan (내부) | Python AST 기반 정적 정보 추출 |
-| rosetta spec validate/graph/impact (내부) | 명세 메타데이터·참조·DAG 검증, 그래프 생성, 관계별 하위 영향 명세 조회 |
+| rosetta spec validate/graph/impact/approve (내부) | 명세 메타데이터·참조·DAG 검증, 그래프 생성, 관계·도메인별 영향 조회, 일괄 승인 |
 | rosetta impact validate (내부) | 영향 분석 참조 검증 |
 | rosetta context (내부) | 승인된 명세(위상 정렬)와 1-hop 참고 명세 기반 컨텍스트 구성 |
 | rosetta status / tasks / next | 현재 상태, 활성 태스크, 다음 진행 조회 |

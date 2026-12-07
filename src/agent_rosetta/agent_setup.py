@@ -71,7 +71,7 @@ Read the command argument after `/rosetta`:
 
 ## CLI boundary
 
-The CLI commands `scan`, `spec validate/graph/impact`, `impact validate`, and `context` are implementation utilities for the agent. Invoke them as needed; they are not a checklist for the user.
+The CLI commands `scan`, `spec validate/graph/impact/approve`, `impact validate`, and `context` are implementation utilities for the agent. Invoke them as needed; they are not a checklist for the user.
 
 Use `uvx --from git+https://github.com/00700lsm/agent-rosetta.git rosetta <command>` in a target project. When developing agent-rosetta itself, use `uv run rosetta <command>` after `uv sync --extra dev`.
 """
@@ -220,8 +220,9 @@ Statuses: planned, designing, awaiting_approval, ready, in_progress, blocked, ve
 Refine the overall PRD (`requirements.project.prd`) into two complementary layers so features stay grounded in a cohesive user/business process instead of becoming fragmented screens or isolated functions:
 
 1. **Business process first (`behavior/`, BDD perspective)**:
-   - Refine each core process from `requirements.project.prd` into an end-to-end domain flow: entry point, actor goals, step-by-step screen/action transitions, next actions, and exception/recovery paths.
+   - Refine each core process from `requirements.project.prd` directly into an end-to-end domain flow: entry point, actor goals, step-by-step screen/action transitions, next actions, and exception/recovery paths.
    - Use BDD scenarios (Given/When/Then) or state-transition flows to make observable process continuity explicit.
+   - Do **not** create a 1:1 `requirements.<domain>.<feature>` file for every `behavior` by default; only split out a feature-level `requirements.*` spec when a complex policy/regulation or shared requirement is depended on by multiple flows.
 2. **Supporting typed specifications separately (only what the task needs)**:
    - `requirements/`: outcomes, scope, exclusions, constraints, acceptance obligations
    - `behavior/`: end-to-end business processes, BDD scenarios, state transitions, exceptions
@@ -264,6 +265,7 @@ Typed Markdown specifications are the only normative design artifacts. Set statu
 - Run rosetta spec graph to generate .harness/graph/graph.json after validation.
 - Present material decisions and unresolved questions to the user.
 - Do not implement material behavior or architecture changes before explicit approval.
+- After the user explicitly approves, run `rosetta spec approve --work-id <work-id>` (or `--id <spec-id>`) to update `status: approved`, refresh `graph.json`, and record the approval in `ledger.jsonl`.
 - Structural validity is not semantic correctness.
 
 ## 4. Route and assess impact

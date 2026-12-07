@@ -57,7 +57,7 @@ Relation behavior is defined per edge type via `EdgePolicy` (`DependencyView` an
 - `implements`: acyclic (`acyclic=True`), traceability link; reported directly in `spec impact`.
 - `verifies`: acyclic (`acyclic=True`), verification link; reported directly in `spec impact`.
 
-When a specification changes, inspect its downstream `depends_on` dependents and direct `verifies`/`implements`/`references` candidates. Do not automatically rewrite or mark them stale: determine whether their meaning is actually affected, then update status with evidence and review. The graph identifies candidates for revalidation; it does not prove semantic impact.
+When a specification changes, `spec impact` inspects its downstream `depends_on` dependents, chained `verifies`/`implements`/`references` links pointing to the changed spec or any of its `depends_on` dependents, and unlinked specifications sharing the same `<domain>` namespace (`[same-domain (unlinked)]`). Do not automatically rewrite or mark them stale: determine whether their meaning is actually affected, then update status with evidence and review. The graph identifies candidates for revalidation; it does not prove semantic impact.
 
 ## Context selection
 
@@ -83,7 +83,8 @@ It does not load every specification. The selected IDs and all transitive `depen
 
 - `rosetta spec validate`: validate frontmatter, unique IDs, relation targets, and acyclic constraints.
 - `rosetta spec graph`: validate and generate `.harness/graph/graph.json`.
-- `rosetta spec impact --id <spec-id>`: list downstream `depends_on` and direct `verifies`/`implements`/`references` review candidates.
+- `rosetta spec impact --id <spec-id>`: list downstream `depends_on`, chained `verifies`/`implements`/`references`, and same-domain unlinked review candidates.
+- `rosetta spec approve --work-id <id> | --id <spec-id> [--dry-run]`: mark selected specs and transitive `depends_on` prerequisites as `status: approved`, refresh `graph.json`, and record approval in `ledger.jsonl`.
 - `rosetta context --work-id <id> [--no-references] [--max-depth N]`: assemble the approved task context in topological order.
 
 ## Prototype limitations

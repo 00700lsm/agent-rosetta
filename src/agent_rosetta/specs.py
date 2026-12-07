@@ -281,6 +281,30 @@ class DependencyView:
         }
 
 
+def _spec_domain(spec_id: str) -> str | None:
+    parts = spec_id.split(".")
+    if len(parts) >= 3 and parts[0] in SPEC_TYPES:
+        return parts[1]
+    return None
+
+
+def _set_frontmatter_status(path: Path, new_status: str) -> None:
+    text = path.read_text(encoding="utf-8")
+    if not text.startswith("---\n"):
+        raise ValueError(f"{path}: missing YAML frontmatter")
+    try:
+        end = text.index("\n---\n", 4)
+    except ValueError:
+        raise ValueError(f"{path}: unterminated YAML frontmatter") from None
+    frontmatter = text[4:end]
+    body = text[end + 5:]
+    if re.search(r"(?m)^status:\s*.*$", frontmatter):
+        updated_frontmatter = re.sub(r"(?m)^status:\s*.*$", f"status: {new_status}", frontmatter, count=1)
+    else:
+        updated_frontmatter = frontmatter.rstrip("\n") + f"\nstatus: {new_status}"
+    path.write_text(f"---\n{updated_frontmatter}\n---\n{body}", encoding="utf-8", newline="\n")
+
+
 class ImpactView:
     """Reverse-edge change impact lookup across specification relations."""
 
@@ -291,29 +315,54 @@ class ImpactView:
         if spec_id not in self.graph.nodes:
             raise ValueError(f"Unknown specification id: {spec_id}")
         result: dict[str, list[str]] = {}
+        affected_set: set[str] = {spec_id}
         for relation, policy in EDGE_POLICIES.items():
-            if policy.impact_mode == "none":
+            if policy.impact_mode != "transitive":
                 continue
-            if policy.impact_mode == "transitive":
-                adjacency: dict[str, list[str]] = defaultdict(list)
-                for edge in self.graph.edges:
-                    if edge["type"] == relation:
-                        adjacency[edge["from"]].append(edge["to"])
-                found: set[str] = set()
-                queue = deque(adjacency[spec_id])
-                while queue:
-                    current = queue.popleft()
-                    if current in found:
-                        continue
-                    found.add(current)
-                    queue.extend(adjacency[current])
-                result[relation] = sorted(found)
-            elif policy.impact_mode == "direct":
-                if policy.direction == "target_to_source":
-                    direct = {edge["to"] for edge in self.graph.edges if edge["type"] == relation and edge["from"] == spec_id}
-                else:
-                    direct = {edge["from"] for edge in self.graph.edges if edge["type"] == relation and edge["to"] == spec_id}
-                result[relation] = sorted(direct)
+            adjacency: dict[str, list[str]] = defaultdict(list)
+            for edge in self.graph.edges:
+                if edge["type"] == relation:
+                    adjacency[edge["from"]].append(edge["to"])
+            found: set[str] = set()
+            queue = deque(adjacency[spec_id])
+            while queue:
+                current = queue.popleft()
+                if current in found:
+                    continue
+                found.add(current)
+                queue.extend(adjacency[current])
+            result[relation] = sorted(found)
+            affected_set.update(found)
+
+        for relation, policy in EDGE_POLICIES.items():
+            if policy.impact_mode != "direct":
+                continue
+            if policy.direction == "target_to_source":
+                direct = {
+                    edge["to"]
+                    for edge in self.graph.edges
+                    if edge["type"] == relation and edge["from"] in affected_set and edge["to"] != spec_id
+                }
+            else:
+                direct = {
+                    edge["from"]
+                    for edge in self.graph.edges
+                    if edge["type"] == relation and edge["to"] in affected_set and edge["from"] != spec_id
+                }
+            result[relation] = sorted(direct)
+
+        linked_all = {spec_id}
+        for items in result.values():
+            linked_all.update(items)
+        domain = _spec_domain(spec_id)
+        if domain is not None:
+            result["same_domain_unlinked"] = sorted(
+                other_id
+                for other_id in self.graph.nodes
+                if other_id not in linked_all and _spec_domain(other_id) == domain
+            )
+        else:
+            result["same_domain_unlinked"] = []
         return result
 
 
@@ -341,3 +390,52 @@ def impact_specs(root: Path, spec_id: str) -> dict[str, list[str]]:
 
 def dependent_specs(root: Path, spec_id: str) -> list[str]:
     return impact_specs(root, spec_id)["depends_on"]
+
+
+def approve_specs(
+    root: Path,
+    *,
+    spec_ids: list[str] | None = None,
+    work_id: str | None = None,
+    dry_run: bool = False,
+) -> dict[str, Any]:
+    if not spec_ids and not work_id:
+        raise ValueError("Provide at least one --id or --work-id to approve")
+    graph = SpecGraph.load(root)
+    if graph.errors:
+        raise ValueError("Specification graph invalid: " + "; ".join(graph.errors))
+    seeds: list[str] = list(spec_ids or [])
+    if work_id:
+        from .core import read_json, work_path
+        impact = read_json(work_path(root, work_id) / "impact_brief.json")
+        brief_ids = impact.get("spec_ids")
+        if not isinstance(brief_ids, list) or not brief_ids or any(not isinstance(x, str) for x in brief_ids):
+            raise ValueError("impact_brief.json spec_ids must be a non-empty array of specification IDs")
+        seeds.extend(brief_ids)
+    view = DependencyView(graph)
+    depths, unknown = view.prerequisite_depths(seeds)
+    if unknown:
+        raise ValueError("Unknown specification id(s): " + ", ".join(unknown))
+    ordered = view.topological_order(depths.keys())
+    to_approve = [sid for sid in ordered if graph.nodes[sid]["status"] != "approved"]
+    already_approved = [sid for sid in ordered if graph.nodes[sid]["status"] == "approved"]
+    if not dry_run and to_approve:
+        base = root / ".harness"
+        for sid in to_approve:
+            _set_frontmatter_status(base / graph.nodes[sid]["path"], "approved")
+        write_graph(root)
+        if work_id:
+            from .core import record
+            record(
+                root,
+                work_id,
+                "spec_approved",
+                "approved",
+                details={"approved": to_approve, "already_approved": already_approved},
+            )
+    return {
+        "dry_run": dry_run,
+        "work_id": work_id,
+        "approved": to_approve,
+        "already_approved": already_approved,
+    }

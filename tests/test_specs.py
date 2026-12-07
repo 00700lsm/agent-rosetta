@@ -4,7 +4,7 @@ from pathlib import Path
 
 from agent_rosetta.core import assemble_context, validate_impact
 from agent_rosetta.init_project import initialize
-from agent_rosetta.specs import build_graph, dependent_specs, impact_specs, write_graph
+from agent_rosetta.specs import approve_specs, build_graph, dependent_specs, impact_specs, write_graph
 
 
 class SpecificationGraphTests(unittest.TestCase):
@@ -225,6 +225,52 @@ class SpecificationGraphTests(unittest.TestCase):
             self.assertIn("BEGIN SUMMARY .harness/specifications/requirements/root.md", text)
             self.assertIn("title: Root Overview", text)
             self.assertNotIn("SECRET_ROOT_BODY_DETAIL", text)
+
+    def test_impact_view_chains_verifies_and_reports_same_domain_unlinked(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            initialize(root)
+            self._spec(root, "data", "data.reservation.table", "data")
+            self._spec(root, "interface", "interface.reservation.api", "interface",
+                       depends_on=["data.reservation.table"])
+            self._spec(root, "verification", "verification.reservation.e2e", "verification",
+                       verifies=["interface.reservation.api"])
+            self._spec(root, "behavior", "behavior.reservation.create", "behavior")
+            self._spec(root, "behavior", "behavior.auth.login", "behavior")
+            impact = impact_specs(root, "data.reservation.table")
+            self.assertEqual(impact["depends_on"], ["interface.reservation.api"])
+            self.assertEqual(impact["verifies"], ["verification.reservation.e2e"])
+            self.assertEqual(impact["same_domain_unlinked"], ["behavior.reservation.create"])
+
+    def test_approve_specs_by_work_id_and_dry_run(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            initialize(root)
+            req_path = self._spec(root, "requirements", "requirements.order.create", "requirements",
+                                  status="proposed", body="# Order Req\n\nKeep body intact.\n")
+            beh_path = self._spec(root, "behavior", "behavior.order.create", "behavior",
+                                  depends_on=["requirements.order.create"], status="proposed")
+            work = root / ".harness/work/order-work"
+            work.mkdir(parents=True)
+            (work / "impact_brief.json").write_text(
+                '{"schema_version":"1.0","work_id":"order-work",'
+                '"spec_ids":["behavior.order.create"],"targets":[],"excluded":[]}',
+                encoding="utf-8",
+            )
+            preview = approve_specs(root, work_id="order-work", dry_run=True)
+            self.assertEqual(preview["approved"], ["requirements.order.create", "behavior.order.create"])
+            self.assertIn("status: proposed", req_path.read_text(encoding="utf-8"))
+
+            result = approve_specs(root, work_id="order-work")
+            self.assertEqual(result["approved"], ["requirements.order.create", "behavior.order.create"])
+            self.assertIn("status: approved", req_path.read_text(encoding="utf-8"))
+            self.assertIn("Keep body intact.", req_path.read_text(encoding="utf-8"))
+            self.assertIn("status: approved", beh_path.read_text(encoding="utf-8"))
+            self.assertTrue((root / ".harness/graph/graph.json").is_file())
+            ledger = (work / "ledger.jsonl").read_text(encoding="utf-8")
+            self.assertIn("spec_approved", ledger)
+            errors, _ = validate_impact(root, "order-work")
+            self.assertEqual(errors, [])
 
 
 if __name__ == "__main__":

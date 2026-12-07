@@ -10,7 +10,7 @@ from .core import (
 )
 from .init_project import initialize
 from .scanner import write_scan
-from .specs import build_graph, impact_specs, write_graph
+from .specs import approve_specs, build_graph, impact_specs, write_graph
 from .tasks import create_task, format_task, get_task, list_tasks, next_task, update_task
 
 
@@ -66,6 +66,11 @@ def build_parser() -> argparse.ArgumentParser:
     spec_impact = spec_actions.add_parser("impact", help="List downstream specifications affected by a change")
     spec_impact.add_argument("--id", required=True)
     spec_impact.add_argument("--root", type=Path, default=Path.cwd())
+    spec_approve = spec_actions.add_parser("approve", help="Mark selected specs and their depends_on prerequisites as approved")
+    spec_approve.add_argument("--id", action="append", dest="ids", default=[], help="Specification ID to approve (repeatable)")
+    spec_approve.add_argument("--work-id", help="Approve spec_ids from work item impact_brief.json")
+    spec_approve.add_argument("--dry-run", action="store_true", help="Preview specs that would be approved")
+    spec_approve.add_argument("--root", type=Path, default=Path.cwd())
 
     impact = commands.add_parser("impact", help="Internal utility: validate impact references")
     impact_actions = impact.add_subparsers(dest="action", required=True)
@@ -144,17 +149,37 @@ def main(argv: list[str] | None = None) -> int:
                 affected = impact_specs(root, args.id)
                 print(f"Changed: {args.id}")
                 print("Downstream review required:")
+                sections = (
+                    ("depends_on", "[depends_on]"),
+                    ("verifies", "[verifies]"),
+                    ("implements", "[implements]"),
+                    ("references", "[references]"),
+                    ("same_domain_unlinked", "[same-domain (unlinked)]"),
+                )
                 any_found = False
-                for relation in ("depends_on", "verifies", "implements", "references"):
-                    items = affected.get(relation, [])
+                for key, label in sections:
+                    items = affected.get(key, [])
                     if not items:
                         continue
                     any_found = True
-                    print(f"[{relation}]")
+                    print(label)
                     for spec_id in items:
                         print(f"- {spec_id}")
                 if not any_found:
                     print("- (none)")
+                return 0
+            if args.action == "approve":
+                result = approve_specs(root, spec_ids=args.ids, work_id=args.work_id, dry_run=args.dry_run)
+                header = "Approval preview (dry-run):" if result["dry_run"] else "Approved specifications:"
+                print(header)
+                for spec_id in result["approved"]:
+                    print(f"- {spec_id}")
+                if not result["approved"]:
+                    print("- (none; all selected specs already approved)")
+                if result["already_approved"]:
+                    print("Already approved:")
+                    for spec_id in result["already_approved"]:
+                        print(f"- {spec_id}")
                 return 0
             if args.action == "graph":
                 path, errors, warnings = write_graph(root)
