@@ -85,5 +85,4 @@ Context assembly includes the selected specifications and their transitive `depe
 - Validation is structural; it cannot determine whether a specification is true, complete, or internally meaningful.
 - `depends_on` impact is a candidate set, not a semantic change-impact proof.
 - There is no automatic stale propagation or approval workflow for individual specifications yet.
-- The task-level `design_spec.json` approval snapshot remains for compatibility with the existing task workflow. The long-term source of truth is the typed Markdown specification set.
 - No graph database is required. The graph is rebuilt deterministically from Markdown frontmatter.
