@@ -18,8 +18,7 @@ class SpecificationGraphTests(unittest.TestCase):
             f"type: {spec_type}\n"
             "status: approved\n"
             "version: 1\n"
-            "depends_on:\n"
-            f"{refs + chr(10) if refs else ''}"
+            (f"depends_on:\n{refs}\n" if refs else "depends_on: []\n")
             "references: []\n"
             "implements: []\n"
             "verifies: []\n"
