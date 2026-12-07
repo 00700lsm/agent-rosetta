@@ -76,6 +76,6 @@ Managed by rosetta scan. Generated files are observations from static analysis, 
 """,
     "03_work/README.md": """# Work Artifacts
 
-Create one directory per work_id with requirements.md, design_spec.json, and impact_brief.json. context_manifest.json and ledger.jsonl are generated during execution.
+Create one directory per work_id with task.json (current status, priority, and next action), requirements.md, design_spec.json, and impact_brief.json. context_manifest.json is generated during context assembly; ledger.jsonl is append-only execution history.
 """,
 }
