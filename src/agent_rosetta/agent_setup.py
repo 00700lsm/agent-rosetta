@@ -46,7 +46,7 @@ Read the command argument after `/rosetta`:
 ## Start procedure
 
 1. Read `.harness/00_static/rail.md` and the relevant project instructions.
-2. Load `references/start.md` and `references/verify.md`. BDD and SDD are separate design layers described in the start procedure; they are not separate Skills or peer workflow commands.
+2. Load `references/start.md` and `references/verify.md`. Specifications are typed project artifacts; BDD is an optional behavior-specification technique, while SDD names the overall development approach.
 3. Determine whether this is a new task or continuation. Reuse the existing work item when the intent is continuous; do not create a new work ID for every follow-up.
 4. Create or update `.harness/03_work/<work-id>/task.json` through `rosetta task create/update`. Keep title, status, priority, next_action, and blocked_reason current. Preserve the original request in `requirements.md`.
 5. Orchestrate Requirement → Design → Review → Route → Context → Implement → Verify → Record. Update task status at phase transitions and after blockers or verification outcomes.
@@ -70,7 +70,7 @@ Read the command argument after `/rosetta`:
 
 ## CLI boundary
 
-The CLI commands `scan`, `design validate/approve`, `impact validate`, and `context` are implementation utilities for the agent. Invoke them as needed; they are not a checklist for the user.
+The CLI commands `scan`, `spec validate/graph/impact`, `design validate/approve`, `impact validate`, and `context` are implementation utilities for the agent. Invoke them as needed; they are not a checklist for the user.
 
 Use `uvx --from git+https://github.com/00700lsm/agent-rosetta.git rosetta <command>` in a target project. When developing agent-rosetta itself, use `uv run rosetta <command>` after `uv sync --extra dev`.
 """
@@ -82,7 +82,7 @@ For feature work, bug fixes, refactoring, and behavior changes, invoke
 `/rosetta start` and follow .agents/skills/rosetta/SKILL.md.
 
 The Skill coordinates the full workflow. Do not ask the user to run internal
-scan, design, impact, or context CLI commands.
+scan, spec, design, impact, or context CLI commands.
 {END}"""
 
 CLAUDE_BLOCK = f"""{BEGIN}
@@ -190,106 +190,93 @@ def _merge_block(existing: str, block: str) -> str:
     return existing.replace(current, block, 1)
 
 REFERENCE_FILES = {
-    "start.md": """# Start — Orchestration
+    "start.md": """# Start — Specification-Driven Workflow
 
 ## Purpose
 
-Run one coherent task from the user's request to recorded verification. The user should not need to coordinate the internal CLI commands.
+Coordinate one task from the user's request through approved specifications, implementation, verification, and recorded evidence. The workflow is flow-based; it does not require an autonomous agent loop.
 
 ## Task lifecycle
 
-Each work item has a `task.json` beside its requirements and design artifacts. Treat it as the current operational snapshot; `ledger.jsonl` remains the append-only event history.
+Each work item has task metadata beside its original request and task-specific artifacts. Treat task.json as the current operational snapshot and ledger.jsonl as append-only history.
 
-Statuses:
-- `planned`: task captured, not yet designed.
-- `designing`: requirements and BDD/SDD are being prepared.
-- `awaiting_approval`: design is waiting for explicit user approval.
-- `ready`: approved and routed; ready to implement.
-- `in_progress`: implementation is underway.
-- `blocked`: progress requires a user decision or external condition; record why.
-- `verifying`: implementation is complete and checks are running.
-- `completed`: approved scope implemented and relevant verification completed.
-- `cancelled`: user explicitly stopped the task.
+Statuses: planned, designing, awaiting_approval, ready, in_progress, blocked, verifying, completed, cancelled.
 
-Priorities are `low`, `normal`, `high`, and `urgent`. Keep `next_action` concrete and executable, not a vague phase label. Keep `blocked_reason` populated only while status is `blocked`.
+## 1. Capture requirements
 
-Phase mapping:
-- Task captured → `planned`
-- Requirements/BDD/SDD being prepared → `designing`
-- Design presented for user decision → `awaiting_approval`
-- Design approved and impact/context prepared → `ready`
-- Code changes underway → `in_progress`
-- Waiting for a user decision or external dependency → `blocked`
-- Tests and behavior checks underway → `verifying`
-- Approved scope delivered and relevant checks completed → `completed`
+- Preserve the user's request in the active work directory's requirements.md.
+- Identify outcomes, scope, exclusions, constraints, actors, and unresolved questions.
+- Separate confirmed facts, assumptions, proposals, and open questions.
+- Ask one focused question when ambiguity changes business meaning, security, permissions, data integrity, compatibility, or irreversible side effects.
 
-Use:
-- `rosetta task create --work-id <id> --title <title>` for a new task.
-- `rosetta task update --work-id <id> --status <status> --next-action <action>` after meaningful transitions.
-- `rosetta status [--work-id <id>]` for a read-only status view.
-- `rosetta tasks` to list active work.
-- `rosetta next [--work-id <id>]` to identify the next active task.
+## 2. Create typed specifications
 
-For older work folders without `task.json`, the CLI infers a provisional status from existing artifacts. Do not treat inferred status as authoritative; create metadata when the task is resumed.
+Use atomic Markdown documents under .harness/specifications/:
 
-## 1. Requirement
+- requirements/: outcomes, scope, constraints, acceptance obligations
+- behavior/: observable behavior, scenarios, state transitions, exceptions
+- data/: data ownership, schema constraints, migration and query policy
+- interface/: API, event, integration, error, and compatibility contracts
+- technical/: architecture, component responsibilities, runtime and implementation constraints
+- quality/: security, performance, reliability, accessibility, operations
+- verification/: checks and evidence that verify other specifications
 
-- Identify whether this is a new task or a continuation. Reuse the existing work item when the intent is continuous.
-- Preserve the user's request verbatim in `.harness/03_work/<work-id>/requirements.md`; retain relevant follow-up clarifications as dated/additional entries rather than silently rewriting the original.
-- Read only relevant static rules, technical specs, and domain flows. Treat absent information as unknown.
+BDD is an optional technique for describing behavior. Given/When/Then is useful when it clarifies a scenario, but is not mandatory. Do not treat BDD as a separate specification layer beside SDD. Specification-Driven Development is the overall approach.
 
-## 2. Design — separate behavior and solution layers
+Each normative specification must have YAML frontmatter:
 
-### 2.1 Behavior specification (BDD)
+```yaml
+---
+id: behavior.account.login
+type: behavior
+status: proposed
+version: 1
+depends_on:
+  - requirements.account.login
+references: []
+implements: []
+verifies: []
+---
+```
 
-- Convert the request into an outcome, scope, exclusions, constraints, and observable Given/When/Then scenarios.
-- Store the behavior specification in `design_spec.json`. It describes what the product must do, not how the code will be structured.
-- Include normal, boundary, failure, permission, and regression paths where applicable.
-- Separate confirmed facts, assumptions, proposed decisions, and open questions.
-- Ask one focused question if an unresolved point changes business meaning, acceptance criteria, security, permissions, data loss, or irreversible side effects.
-- Create/update `design_spec.json`; run `rosetta design validate` when available. A structurally valid document is not proof that its meaning is correct.
+IDs are stable and globally unique. depends_on lists prerequisites; graph direction is prerequisite → dependent. references is informational and does not impose ordering. implements and verifies express traceability, not dependency order. Do not create empty speculative specs; create only what the task needs.
 
-## 3. Review gate
+Keep authoritative sources authoritative: link to migrations/DDL, OpenAPI definitions, package manifests, deployment files, and source code rather than duplicating volatile facts in Markdown.
 
-Present the design and unresolved decisions in plain language. Do not begin implementation until the user explicitly approves the design. After approval, record the approval through `rosetta design approve` when available. Never manufacture approval or approver identity; if the CLI requires an actor label and no identity is available, use a transparent role label such as `user` and explain that it records the approval role, not an authenticated identity.
+For compatibility with the current approval workflow, maintain the task's design_spec.json as a review snapshot until the specification approval model is fully migrated. Durable decisions belong in typed Markdown specifications; do not treat design_spec.json as the long-term specification store.
 
-If the user requests a small, purely mechanical change and the project's rail explicitly permits a lightweight path, keep the design proportionate; do not silently skip a required approval gate.
+## 3. Validate and review
 
-## 4. Route
+- Run rosetta spec validate to check metadata, references, and dependency cycles.
+- Run rosetta spec graph to generate .harness/graph/graph.json after validation.
+- Present material decisions and unresolved questions to the user.
+- Do not implement material behavior or architecture changes before explicit approval.
+- Structural validity is not semantic correctness.
 
-- Inspect current code, tests, interfaces, and relevant `.harness/01_specs/` and `.harness/01_domains/` entries.
-- Run `rosetta scan` when generated analysis is missing or stale and the scanner supports the language. Current static scanner coverage is Python AST only.
-- Treat scan output as observations, not requirements or proof of runtime behavior.
-- Select concrete targets, dependencies, contracts, exclusions, and verification commands.
+## 4. Route and assess impact
 
-## 5. Context
+- Inspect relevant code, tests, and generated observations.
+- Select relevant specification IDs in impact_brief.json under spec_ids.
+- Run rosetta spec impact --id <spec-id> to inspect downstream specifications when changing an existing specification.
+- Run rosetta impact validate and rosetta context when available.
+- Context assembly includes selected specifications and their depends_on prerequisites. Do not load the entire specification library by default.
 
-Create/update `impact_brief.json` with the selected scope and references. Run `rosetta impact validate` and `rosetta context` when available. Use the resulting manifest to understand what was included; do not assume it contains every relevant fact. If CLI tooling is unavailable, assemble the minimal context manually and record the limitation.
+## 5. Implement
 
-## 6. Implement
-
-- Make the smallest change that satisfies the approved scenarios.
+- Make the smallest change that satisfies approved requirements and behavior.
 - Preserve existing conventions and unrelated work.
-- Do not expand scope without explaining why and obtaining approval when the expansion changes intent.
-- Add or update tests that correspond to the approved scenarios.
+- Do not expand scope without explaining why and obtaining approval when intent changes.
+- Add or update tests corresponding to verification specifications and approved behavior.
 
-## 7. Verify
+## 6. Verify and record
 
-Run relevant automated tests, static checks, and targeted runtime checks. Compare results against every approved scenario, including negative paths and regressions. Report passed, failed, skipped, and blocked checks separately. See `verify.md`.
-
-## 8. Record
-
-Append meaningful decisions, approvals, assumptions, implementation summary, commands, outcomes, failures, and remaining uncertainty to `ledger.jsonl`. Do not rewrite history to make a failed or skipped check look successful.
+Run relevant structural, static, unit, integration, behavioral, and regression checks. Record exact commands and outcomes. Distinguish PASS, FAIL, SKIPPED, and BLOCKED. Never claim semantic proof from graph validation or passing tests alone.
 
 ## Completion report
 
-Summarize:
-- behavior delivered and files/areas changed;
-- approved scenarios and their verification status;
-- commands actually executed and results;
-- unresolved risks, assumptions, or follow-up work.
+Summarize delivered behavior, specifications changed, implementation areas, verification evidence, and remaining uncertainty.
 """,
-    "verify.md": """# Verification — Evidence and Limits
+    "verify.md":    "verify.md": """# Verification — Evidence and Limits
 
 ## Verification layers
 
