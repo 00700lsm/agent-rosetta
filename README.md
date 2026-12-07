@@ -15,7 +15,7 @@
 <br/>
 
 [![Python](https://img.shields.io/badge/Python-3.10+-3776AB?logo=python&logoColor=white)](https://www.python.org/)
-[![Version](https://img.shields.io/badge/version-0.2.0-blue)](https://github.com/00700lsm/agent-rosetta)
+[![Version](https://img.shields.io/badge/version-0.3.0-blue)](https://github.com/00700lsm/agent-rosetta)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Status](https://img.shields.io/badge/status-prototype-orange)](docs/v0.1-design.md)
 
@@ -78,7 +78,7 @@ agent-rosetta는 다음 과정을 둡니다.
 
     /rosetta start
 
-사용자가 자연어로 작업을 설명하면 에이전트가 요구사항 정리 → BDD 설계 → 사용자 승인 → 영향 범위 분석 → 컨텍스트 구성 → 구현 → 검증 → 기록을 이어서 진행합니다. 설계 승인처럼 사용자 판단이 필요한 지점에서만 멈춥니다.
+사용자가 자연어로 작업을 설명하면 에이전트가 요구사항 정리 → BDD 설계 → 사용자 승인 → 영향 범위 분석 → 컨텍스트 구성 → 구현 → 검증 → 기록을 이어서 진행합니다. 설계 승인처럼 사용자 판단이 필요한 지점에서만 멈춥니다. 후속 대화에서는 `/rosetta status`로 상태를 확인하고, `/rosetta next`로 다음 진행을 이어가며, `/rosetta tasks`로 활성 태스크를 조회할 수 있습니다.
 
 `scan`, `design validate/approve`, `impact validate`, `context`는 에이전트가 내부적으로 사용하는 CLI 유틸리티입니다. 사용자가 순서대로 직접 실행할 필요는 없습니다.
 
@@ -148,7 +148,7 @@ CLI 캐시 갱신과 프로젝트 내부 파일 갱신은 별개입니다. 먼�
 
 설치 시 기록한 해시와 현재 파일이 일치하는 경우에만 자동 갱신합니다. 사용자가 수정한 파일이나 관리 블록은 CONFLICT로 표시하고 보존합니다. 전체 명령과 버전 고정 방법은 docs/agent-integration.md를 참고하세요.
 
-## 🧰 v0.2 기능 범위
+## 🧰 v0.3 기능 범위
 
 | 기능 | 역할 |
 |---|---|
@@ -157,7 +157,7 @@ CLI 캐시 갱신과 프로젝트 내부 파일 갱신은 별개입니다. 먼�
 | rosetta scan (내부) | Python AST 기반 정적 정보 추출 |
 | rosetta design validate/approve (내부) | 설계 구조 검증 및 명시적 승인 |
 | rosetta impact validate (내부) | 영향 분석 참조 검증 |
-| rosetta context (내부) | 승인된 설계 기반 컨텍스트 구성 |
+| rosetta context (내부) | 승인된 설계 기반 컨텍스트 구성 |\n| rosetta status / tasks / next | 현재 상태, 활성 태스크, 다음 진행 조회 |\n| rosetta task create/update | 태스크 상태·우선순위·다음 행동·차단 사유 관리 |
 
 ## ⚠️ 검증의 한계
 
