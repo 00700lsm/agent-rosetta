@@ -214,6 +214,6 @@ CLI 캐시 갱신과 프로젝트 내부 파일 갱신은 별개입니다. 먼�
 
 **Built around intent. Verified against behavior.**
 
-[Repository](https://github.com/00700lsm/agent-rosetta) · [Agent Integration](docs/agent-integration.md) · [Design](docs/v0.1-design.md) · [MIT License](LICENSE)
+[Repository](https://github.com/00700lsm/agent-rosetta) · [Agent Integration](docs/agent-integration.md) · [Design](docs/v0.1-design.md) · [Specification Graph](docs/specification-graph.md) · [MIT License](LICENSE)
 
 </div>
