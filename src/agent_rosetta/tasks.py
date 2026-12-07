@@ -78,7 +78,7 @@ def create_task(root: Path, work_id: str, title: str, priority: str = "normal") 
         "priority": priority,
         "created_at": now,
         "updated_at": now,
-        "next_action": "원본 요구사항을 기록하고 BDD 설계 초안을 작성한다.",
+        "next_action": "원본 요구사항을 기록하고 필요한 명세 초안을 작성한다.",
         "blocked_reason": None,
     }
     path.write_text(json.dumps(task, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -148,7 +148,8 @@ def update_task(
 
 
 def list_tasks(root: Path, include_closed: bool = False) -> list[dict[str, Any]]:
-    folder = harness(root) / "03_work"
+    base = harness(root)
+    folder = base / ("03_work" if (base / "03_work").is_dir() else "work")
     if not folder.is_dir():
         return []
     tasks = []
