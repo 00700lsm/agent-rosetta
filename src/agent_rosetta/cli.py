@@ -189,7 +189,7 @@ def main(argv: list[str] | None = None) -> int:
             for warning in warnings:
                 print(f"WARN: {warning}", file=sys.stderr)
             print(text, end="")
-            print(f"\nManifest: .harness/03_work/{args.work_id}/context_manifest.json", file=sys.stderr)
+            print(f"\nManifest: {work_path(root_path(args.root), args.work_id).relative_to(root_path(args.root))}/context_manifest.json", file=sys.stderr)
             print(f"prefix_hash: {manifest['prefix_hash']}", file=sys.stderr)
             return 0
 
