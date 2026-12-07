@@ -39,6 +39,7 @@ def scan(root: Path) -> dict[str, Any]:
         except (UnicodeDecodeError, SyntaxError) as exc:
             symbols.append({"path": rel, "kind": "file", "status": "unparsed", "reason": str(exc)})
             continue
+        symbols.append({"path": rel, "kind": "module", "name": path.stem, "line": 1, "end_line": getattr(tree, "end_lineno", None)})
 
         class Visitor(ast.NodeVisitor):
             def __init__(self) -> None:
