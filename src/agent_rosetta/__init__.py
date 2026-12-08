@@ -1,3 +1,3 @@
-"""Intent-preserving AI coding harness."""
+"""Philosopher-Judge 2-Layer AI coding harness (Rosetta Disputatio)."""
 
-__version__ = "0.6.0"
+__version__ = "1.0.0"

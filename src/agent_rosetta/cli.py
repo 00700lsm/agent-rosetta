@@ -1,30 +1,18 @@
+"""CLI entrypoint for Rosetta Disputatio v1.0 (2-Layer AI Coding Harness)."""
 from __future__ import annotations
 
 import argparse
 import sys
 from pathlib import Path
 
+from . import __version__
 from .agent_setup import install_agents, install_local_cli, update_agents
-from .core import (
-    assemble_context, root_path, validate_impact, work_path,
-)
+from .core import get_active_session, read_json, root_path, session_dir
+from .heat import bump_heat, decay_heat, hot_symbols, load_heat
 from .init_project import initialize
-from .scanner import write_scan
-from .specs import approve_specs, build_graph, impact_specs, write_graph
-from .tasks import create_task, format_task, get_task, list_tasks, next_task, update_task
-
-
-def report(errors: list[str], warnings: list[str]) -> int:
-    for warning in warnings:
-        print(f"WARN: {warning}", file=sys.stderr)
-    if errors:
-        for error in errors:
-            print(f"ERROR: {error}", file=sys.stderr)
-        print("STRUCTURAL INVALID")
-        return 1
-    print("STRUCTURAL OK")
-    print("Semantic correctness requires human review.")
-    return 0
+from .mprotect import LOCK_FILE, check_lock, lock_session
+from .precedents import add_precedent, list_precedents
+from .tracer import EVIDENCE_FILE, build_blind_bundle, run_trace
 
 
 def _print_install_result(result: dict) -> None:
@@ -38,83 +26,88 @@ def _print_install_result(result: dict) -> None:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="rosetta", description="Intent-preserving AI coding harness")
+    parser = argparse.ArgumentParser(
+        prog="rosetta",
+        description="Rosetta Disputatio — Philosopher-Judge 2-Layer AI coding harness",
+    )
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     commands = parser.add_subparsers(dest="command", required=True)
 
-    init = commands.add_parser("init", help="Initialize .harness and coding-agent instructions in a project")
+    # Setup commands (preserved from v0.x)
+    init = commands.add_parser("init", help="Initialize .rosetta/ and coding-agent adapters in a project")
     init.add_argument("path", nargs="?", type=Path, default=Path.cwd())
     init.add_argument("--here", action="store_true", help="Initialize current directory")
     init.add_argument(
-        "--agents", default="all",
+        "--agents",
+        default="all",
         help="Comma-separated profiles: generic,codex,opencode,claude,cursor,gemini,copilot (default: all)",
     )
-    init.add_argument("--no-local-cli", action="store_true", help="Skip creating .harness/.venv project-local CLI")
+    init.add_argument("--no-local-cli", action="store_true", help="Skip creating .rosetta/.venv project-local CLI")
 
-    update = commands.add_parser("update", help="Safely update project-local harness and agent files")
+    update = commands.add_parser("update", help="Safely update project-local adapters and .rosetta/.venv CLI")
     update.add_argument("--root", type=Path, default=Path.cwd(), help="Target project root")
     update.add_argument("--agents", help="Override installed agent profiles (comma-separated)")
     update.add_argument("--dry-run", action="store_true", help="Preview without writing files")
-    update.add_argument("--no-local-cli", action="store_true", help="Skip updating .harness/.venv project-local CLI")
+    update.add_argument("--no-local-cli", action="store_true", help="Skip updating .rosetta/.venv project-local CLI")
 
-    scan = commands.add_parser("scan", help="Internal utility: scan statically observable Python code")
-    scan.add_argument("--root", type=Path, default=Path.cwd())
+    # Layer 2: OS mprotect lock & check
+    lock_cmd = commands.add_parser("lock", help="Layer 2: Activate R/W symbol lock from a verdict.yaml")
+    lock_cmd.add_argument("verdict", type=Path, help="Path to verdict.yaml")
+    lock_cmd.add_argument("--session", help="Explicit session ID (defaults to parent folder or task slug)")
+    lock_cmd.add_argument("--root", type=Path, default=Path.cwd())
 
-    spec = commands.add_parser("spec", help="Manage project specification graph")
-    spec_actions = spec.add_subparsers(dest="action", required=True)
-    spec_validate = spec_actions.add_parser("validate", help="Validate specification metadata and dependency DAG")
-    spec_validate.add_argument("--root", type=Path, default=Path.cwd())
-    spec_graph = spec_actions.add_parser("graph", help="Generate graph.json from Markdown frontmatter")
-    spec_graph.add_argument("--root", type=Path, default=Path.cwd())
-    spec_impact = spec_actions.add_parser("impact", help="List downstream specifications affected by a change")
-    spec_impact.add_argument("--id", required=True)
-    spec_impact.add_argument("--root", type=Path, default=Path.cwd())
-    spec_approve = spec_actions.add_parser("approve", help="Mark selected specs and their depends_on prerequisites as approved")
-    spec_approve.add_argument("--id", action="append", dest="ids", default=[], help="Specification ID to approve (repeatable)")
-    spec_approve.add_argument("--work-id", help="Approve spec_ids from work item impact_brief.json")
-    spec_approve.add_argument("--dry-run", action="store_true", help="Preview specs that would be approved")
-    spec_approve.add_argument("--root", type=Path, default=Path.cwd())
+    check_cmd = commands.add_parser("check", help="Layer 2: Verify git diff + AST against PROT_READ symbol lock")
+    check_cmd.add_argument("--session", help="Session ID (defaults to active session)")
+    check_cmd.add_argument("--base", help="Override base git ref (defaults to lock base_sha or HEAD)")
+    check_cmd.add_argument("--allow-tests", action="store_true", help="Allow edits to existing test files outside perm: W")
+    check_cmd.add_argument("--no-heat", action="store_true", help="Do not record SEGFAULT into heat.json")
+    check_cmd.add_argument("--root", type=Path, default=Path.cwd())
 
-    impact = commands.add_parser("impact", help="Internal utility: validate impact references")
-    impact_actions = impact.add_subparsers(dest="action", required=True)
-    impact_validate = impact_actions.add_parser("validate", help="Validate impact brief")
-    impact_validate.add_argument("--work-id", required=True)
-    impact_validate.add_argument("--root", type=Path, default=Path.cwd())
+    # Layer 2: Deterministic trace & hard gate
+    trace_cmd = commands.add_parser("trace", help="Layer 2: Run pytest with sys.settrace and build evidence.json")
+    trace_cmd.add_argument("target", help="Pytest target path or nodeid")
+    trace_cmd.add_argument("--session", help="Session ID (defaults to active session)")
+    trace_cmd.add_argument("--package", action="append", dest="packages", default=[], help="Restrict trace to package prefix (repeatable)")
+    trace_cmd.add_argument("--python", dest="python_bin", help="Python executable used to run pytest")
+    trace_cmd.add_argument("--root", type=Path, default=Path.cwd())
 
-    context = commands.add_parser("context", help="Internal utility: assemble approved task context")
-    context.add_argument("--work-id", required=True)
-    context.add_argument("--root", type=Path, default=Path.cwd())
-    context.add_argument("--token-budget", type=int)
-    context.add_argument("--no-references", action="store_true", help="Exclude 1-hop referenced specifications")
-    context.add_argument("--max-depth", type=int, help="Max depends_on depth for full-text inclusion")
+    # Layer 1 input: Blind Reverse-BDD isolated bundle
+    blind_cmd = commands.add_parser("bundle-blind", help="Layer 1: Output strictly isolated Blind Reverse-BDD input")
+    blind_cmd.add_argument("--session", help="Session ID (defaults to active session)")
+    blind_cmd.add_argument("--root", type=Path, default=Path.cwd())
 
+    # Layer 1 memory: Common-Law Precedent Book
+    prec_cmd = commands.add_parser("precedent", help="Layer 1: Manage .rosetta/precedents.md")
+    prec_actions = prec_cmd.add_subparsers(dest="action", required=True)
+    prec_add = prec_actions.add_parser("add", help="Append a confirmed 3-line precedent")
+    prec_add.add_argument("--fallacy", action="append", dest="fallacies", required=True, help="Fallacy name or number 1-7 (repeatable)")
+    prec_add.add_argument("--incident", required=True, help="One-line summary of what went wrong")
+    prec_add.add_argument("--principle", required=True, help="One-line confirmed rule to enforce going forward")
+    prec_add.add_argument("--golden-test", help="Optional path to golden integration test")
+    prec_add.add_argument("--date", help="Optional YYYY-MM-DD override")
+    prec_add.add_argument("--root", type=Path, default=Path.cwd())
 
-    status = commands.add_parser("status", help="Show the current task or active task overview")
-    status.add_argument("--work-id")
-    status.add_argument("--root", type=Path, default=Path.cwd())
+    prec_list = prec_actions.add_parser("list", help="List recorded precedents")
+    prec_list.add_argument("--root", type=Path, default=Path.cwd())
 
-    tasks = commands.add_parser("tasks", help="List active tasks")
-    tasks.add_argument("--all", action="store_true", help="Include completed and cancelled tasks")
-    tasks.add_argument("--root", type=Path, default=Path.cwd())
+    # Layer 2 optional: Scalar failure heat
+    heat_cmd = commands.add_parser("heat", help="Layer 2: Inspect or update symbol failure heat (.rosetta/heat.json)")
+    heat_actions = heat_cmd.add_subparsers(dest="action")
+    heat_show = heat_actions.add_parser("show", help="Show tracked symbol heat")
+    heat_show.add_argument("--root", type=Path, default=Path.cwd())
+    heat_bump = heat_actions.add_parser("bump", help="Increment failure heat for a symbol")
+    heat_bump.add_argument("--symbol", required=True)
+    heat_bump.add_argument("--kind", choices=("segfault", "indictment", "test_fail"), required=True)
+    heat_bump.add_argument("--root", type=Path, default=Path.cwd())
+    heat_decay = heat_actions.add_parser("decay", help="Decay heat after clean pass")
+    heat_decay.add_argument("--symbol", action="append", dest="symbols", required=True)
+    heat_decay.add_argument("--root", type=Path, default=Path.cwd())
+    heat_cmd.add_argument("--root", type=Path, default=Path.cwd())
 
-    next_cmd = commands.add_parser("next", help="Suggest the next actionable task")
-    next_cmd.add_argument("--work-id")
-    next_cmd.add_argument("--root", type=Path, default=Path.cwd())
-
-    task = commands.add_parser("task", help="Manage persistent task metadata")
-    task_actions = task.add_subparsers(dest="action", required=True)
-    task_create = task_actions.add_parser("create", help="Create a task record")
-    task_create.add_argument("--work-id", required=True)
-    task_create.add_argument("--title", default="")
-    task_create.add_argument("--priority", choices=("low", "normal", "high", "urgent"), default="normal")
-    task_create.add_argument("--root", type=Path, default=Path.cwd())
-    task_update = task_actions.add_parser("update", help="Update task status and next action")
-    task_update.add_argument("--work-id", required=True)
-    task_update.add_argument("--title")
-    task_update.add_argument("--status", choices=("planned", "designing", "awaiting_approval", "ready", "in_progress", "blocked", "verifying", "completed", "cancelled"))
-    task_update.add_argument("--priority", choices=("low", "normal", "high", "urgent"))
-    task_update.add_argument("--next-action")
-    task_update.add_argument("--blocked-reason")
-    task_update.add_argument("--root", type=Path, default=Path.cwd())
+    # Status overview
+    status_cmd = commands.add_parser("status", help="Show active session, lock, heat alerts, and precedent count")
+    status_cmd.add_argument("--session", help="Session ID (defaults to active session)")
+    status_cmd.add_argument("--root", type=Path, default=Path.cwd())
 
     return parser
 
@@ -133,7 +126,7 @@ def main(argv: list[str] | None = None) -> int:
             if not args.no_local_cli:
                 cli_result = install_local_cli(root)
                 print(f"[{cli_result['action']}] {cli_result['path']}: {cli_result['reason']}")
-            print(f"Initialized project: {root}")
+            print(f"Initialized Rosetta Disputatio v{__version__} in: {root}")
             print("The target application does not gain an agent-rosetta runtime dependency.")
             return 1 if result["conflicts"] else 0
 
@@ -146,127 +139,144 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"[{cli_result['action']}] {cli_result['path']}: {cli_result['reason']}")
             return 1 if result["conflicts"] else 0
 
-        if args.command == "scan":
+        if args.command == "lock":
             root = root_path(args.root)
-            for path in write_scan(root):
-                print(f"created {path.relative_to(root)}")
-            return 0
-
-        if args.command == "spec":
-            root = root_path(args.root)
-            if args.action == "impact":
-                affected = impact_specs(root, args.id)
-                print(f"Changed: {args.id}")
-                print("Downstream review required:")
-                sections = (
-                    ("depends_on", "[depends_on]"),
-                    ("verifies", "[verifies]"),
-                    ("implements", "[implements]"),
-                    ("references", "[references]"),
-                    ("same_domain_unlinked", "[same-domain (unlinked)]"),
-                )
-                any_found = False
-                for key, label in sections:
-                    items = affected.get(key, [])
-                    if not items:
-                        continue
-                    any_found = True
-                    print(label)
-                    for spec_id in items:
-                        print(f"- {spec_id}")
-                if not any_found:
-                    print("- (none)")
-                return 0
-            if args.action == "approve":
-                result = approve_specs(root, spec_ids=args.ids, work_id=args.work_id, dry_run=args.dry_run)
-                header = "Approval preview (dry-run):" if result["dry_run"] else "Approved specifications:"
-                print(header)
-                for spec_id in result["approved"]:
-                    print(f"- {spec_id}")
-                if not result["approved"]:
-                    print("- (none; all selected specs already approved)")
-                if result["already_approved"]:
-                    print("Already approved:")
-                    for spec_id in result["already_approved"]:
-                        print(f"- {spec_id}")
-                return 0
-            if args.action == "graph":
-                path, errors, warnings = write_graph(root)
-                result = report(errors, warnings)
-                if not errors:
-                    print(f"Generated: {path.relative_to(root)}")
-                return result
-            _, errors, warnings = build_graph(root)
-            return report(errors, warnings)
-
-        if args.command == "impact":
-            errors, warnings = validate_impact(root_path(args.root), args.work_id)
-            return report(errors, warnings)
-
-        if args.command == "context":
-            if args.token_budget is not None and args.token_budget <= 0:
-                parser.error("--token-budget must be positive")
-            if args.max_depth is not None and args.max_depth < 0:
-                parser.error("--max-depth must be non-negative")
-            text, manifest, warnings = assemble_context(
-                root_path(args.root),
-                args.work_id,
-                args.token_budget,
-                include_references=not args.no_references,
-                max_depth=args.max_depth,
-            )
-            for warning in warnings:
+            out = lock_session(root, args.verdict, session_id=args.session)
+            lock_data = out["lock"]
+            for warning in out["warnings"]:
                 print(f"WARN: {warning}", file=sys.stderr)
-            print(text, end="")
-            print(f"\nManifest: {work_path(root_path(args.root), args.work_id).relative_to(root_path(args.root))}/context_manifest.json", file=sys.stderr)
-            print(f"prefix_hash: {manifest['prefix_hash']}", file=sys.stderr)
+            print(f"LOCK ACTIVE: session={lock_data['session_id']}")
+            print(f"Verdict: {lock_data['verdict_path']}")
+            print("PROT_WRITE (W): " + (", ".join(lock_data["writable_symbols"]) or "(none)"))
+            if lock_data["required_calls"]:
+                print("Required calls (R): " + ", ".join(lock_data["required_calls"]))
+            if lock_data["heat_alerts"]:
+                print("HEAT ALERT (mandatory Advocatus Diaboli):", file=sys.stderr)
+                for sym, score in lock_data["heat_alerts"].items():
+                    print(f"  - {sym}: heat={score}", file=sys.stderr)
             return 0
 
+        if args.command == "check":
+            root = root_path(args.root)
+            result = check_lock(
+                root,
+                session_id=args.session,
+                base_ref=args.base,
+                allow_tests=args.allow_tests,
+                record_heat=not args.no_heat,
+            )
+            if not result["ok"]:
+                print(f"SEGFAULT (PAGE FAULT) — session={result['session_id']}", file=sys.stderr)
+                for item in result["violations"]:
+                    print(
+                        f"  - {item['file']} ({item['lines']}) [{item['symbol']}]: {item['reason']}",
+                        file=sys.stderr,
+                    )
+                print("Allowed PROT_WRITE (W): " + (", ".join(result["writable_symbols"]) or "(none)"), file=sys.stderr)
+                print("Escalate to the Human Judge to expand perm: W in verdict.yaml before editing.", file=sys.stderr)
+                return 1
+            print(f"MPROTECT OK — session={result['session_id']}")
+            return 0
+
+        if args.command == "trace":
+            root = root_path(args.root)
+            evidence = run_trace(
+                root,
+                args.target,
+                session_id=args.session,
+                packages=args.packages,
+                python_executable=args.python_bin,
+            )
+            rel_ev = (session_dir(root, evidence["session_id"]) / EVIDENCE_FILE).relative_to(root).as_posix()
+            print(f"Evidence: {rel_ev}")
+            print(f"pytest exit_code: {evidence['pytest_exit_code']}")
+            print(f"traced tests: {len(evidence['dynamic_traces'])}")
+            if evidence["missing_required_calls"]:
+                print(
+                    "WARN: required causal call(s) not observed: " + ", ".join(evidence["missing_required_calls"]),
+                    file=sys.stderr,
+                )
+            return 0 if evidence["pytest_exit_code"] == 0 else 1
+
+        if args.command == "bundle-blind":
+            root = root_path(args.root)
+            print(build_blind_bundle(root, session_id=args.session), end="")
+            return 0
+
+        if args.command == "precedent":
+            root = root_path(args.root)
+            if args.action == "add":
+                entry = add_precedent(
+                    root,
+                    fallacies=args.fallacies,
+                    incident=args.incident,
+                    principle=args.principle,
+                    golden_test=args.golden_test,
+                    date_str=args.date,
+                )
+                print(f"Recorded 판례 #{entry['number']:03d} in {entry['path']}")
+                return 0
+            entries = list_precedents(root)
+            if not entries:
+                print("기록된 판례가 없습니다 (.rosetta/precedents.md).")
+                return 0
+            for item in entries:
+                print(f"#{item['number']:03d} [{' / '.join(item['fallacies'])}] ({item['date']})")
+                print(f"  - 사건: {item['incident']}")
+                print(f"  - 확정 원칙: {item['principle']}")
+                if item["golden_test"]:
+                    print(f"  - 골든 테스트: {item['golden_test']}")
+            return 0
+
+        if args.command == "heat":
+            root = root_path(args.root)
+            action = args.action or "show"
+            if action == "bump":
+                entry = bump_heat(root, args.symbol, args.kind)
+                print(f"{args.symbol}: heat={entry['heat']} (kind={args.kind})")
+                return 0
+            if action == "decay":
+                updated = decay_heat(root, args.symbols)
+                if not updated:
+                    print("감쇠할 심볼 기록이 없습니다.")
+                else:
+                    for sym, score in updated.items():
+                        print(f"{sym}: heat={score}")
+                return 0
+            data = load_heat(root)
+            symbols = data.get("symbols", {})
+            print(f"Heat threshold: {data['threshold']} | decay: {data['decay_factor']}")
+            if not symbols:
+                print("- (no heat recorded)")
+                return 0
+            for sym, info in sorted(symbols.items(), key=lambda pair: (-float(pair[1].get("heat", 0.0)), pair[0])):
+                flag = " [HOT]" if float(info.get("heat", 0.0)) >= float(data["threshold"]) else ""
+                print(
+                    f"- {sym}: heat={info.get('heat', 0.0)}{flag} "
+                    f"(segfault={info.get('segfaults', 0)}, indictment={info.get('indictments', 0)}, "
+                    f"test_fail={info.get('test_failures', 0)}, pass={info.get('passes', 0)})"
+                )
+            return 0
 
         if args.command == "status":
             root = root_path(args.root)
-            if args.work_id:
-                print(format_task(get_task(root, args.work_id)))
-            else:
-                active = list_tasks(root)
-                if not active:
-                    print("진행 중인 태스크가 없습니다.")
-                else:
-                    for item in active:
-                        print(format_task(item))
-                        print()
-            return 0
-
-        if args.command == "tasks":
-            active = list_tasks(root_path(args.root), include_closed=args.all)
-            if not active:
-                print("태스크가 없습니다.")
-            else:
-                for item in active:
-                    print(format_task(item))
-                    print()
-            return 0
-
-        if args.command == "next":
-            item = next_task(root_path(args.root), args.work_id)
-            if item is None:
-                print("진행 가능한 태스크가 없습니다. 차단된 태스크는 status/tasks에서 확인하세요.")
-                return 0
-            print("다음 진행 제안")
-            print(format_task(item))
-            return 0
-
-        if args.command == "task":
-            root = root_path(args.root)
-            if args.action == "create":
-                item = create_task(root, args.work_id, args.title, args.priority)
-            else:
-                item = update_task(
-                    root, args.work_id, status=args.status, priority=args.priority,
-                    title=args.title, next_action=args.next_action,
-                    blocked_reason=args.blocked_reason,
-                )
-            print(format_task(item))
+            sid = args.session or get_active_session(root)
+            precedents = list_precedents(root)
+            alerts = hot_symbols(root)
+            print(f"Rosetta Disputatio v{__version__}")
+            print(f"Active session: {sid or '(none)'}")
+            print(f"Precedents: {len(precedents)}")
+            print(f"Hot symbols: {len(alerts)}")
+            for sym, score in alerts.items():
+                print(f"  - {sym}: heat={score}")
+            if sid:
+                sdir = session_dir(root, sid)
+                lock_file = sdir / LOCK_FILE
+                if lock_file.is_file():
+                    lock_data = read_json(lock_file)
+                    print(f"Task: {lock_data.get('task')}")
+                    print("PROT_WRITE (W): " + (", ".join(lock_data.get("writable_symbols", [])) or "(none)"))
+                print(f"Evidence ready: {'yes' if (sdir / EVIDENCE_FILE).is_file() else 'no'}")
             return 0
 
     except (ValueError, OSError, UnicodeError) as exc:

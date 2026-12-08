@@ -1,4 +1,4 @@
-"""Install and safely update project-local coding-agent adapters."""
+"""Install and safely update project-local coding-agent adapters for v1.0 (Rosetta Disputatio)."""
 from __future__ import annotations
 
 import hashlib
@@ -6,83 +6,79 @@ import json
 import os
 import shutil
 import subprocess
-import sys
 import tempfile
 from pathlib import Path
 from typing import Any
 
 from . import __version__
-from .templates import FILES as HARNESS_FILES
+from .core import ROSETTA_DIR
+from .templates import MANAGED_ROSETTA_FILES
 
 REPO_SPEC = "git+https://github.com/00700lsm/agent-rosetta.git"
-
-MANIFEST = Path(".harness/agent-install.json")
+MANIFEST = Path(f"{ROSETTA_DIR}/agent-install.json")
 BEGIN = "<!-- agent-rosetta:begin -->"
 END = "<!-- agent-rosetta:end -->"
 PROFILES = {"generic", "codex", "opencode", "claude", "cursor", "gemini", "copilot"}
 
 SKILL = """---
 name: rosetta
-description: Start and coordinate an intent-preserving development task. Use when the user asks to implement, fix, refactor, or change this project; invoke with /rosetta start.
+description: Run the Rosetta Disputatio 2-Layer Philosopher-Judge coding harness. Use when the user asks to implement, fix, refactor, or audit changes in this project; invoke with /rosetta start.
 ---
 
-# /rosetta
+# /rosetta (Rosetta Disputatio v1.0)
 
-This skill is the single user-facing entry point for the agent-rosetta workflow.
+This skill coordinates the **2-Layer AI Coding Harness** separating semantic judgment (Layer 1: Philosophy / Rhetoric / Common Law / Human Judge) from deterministic implementation (Layer 2: OS `mprotect` / Aquinas-First / Execution Trace).
 
 ## Commands
 
-- `/rosetta start` — create or continue a development task from the user's request.
-- `/rosetta revise` — update existing specifications to reflect new/changed requirements or refine business-process flows, with impact analysis and history tracking.
-- `/rosetta status` — show active tasks, current phase, blockers, and next actions.
-- `/rosetta next` — select the highest-priority active task and continue its next actionable step.
-- `/rosetta tasks` — list active tasks; include completed work when explicitly requested.
-
-Treat these as user-facing actions of one Skill, not separate workflows. Do not ask the user to run lower-level scan/spec/impact/context commands. Use the local CLI task utilities to read or update persistent task metadata when available.
+- `/rosetta start` — run the full 2-Layer Disputatio loop from a user request.
+- `/rosetta blind` — run isolated **Blind Reverse-BDD** from `rosetta bundle-blind` only (zero prompt/verdict leakage).
+- `/rosetta prosecute` — act as **Advocatus Diaboli** (7 Informal Fallacies + `.rosetta/precedents.md` audit) and emit `indictment.md` if guilty.
+- `/rosetta precedent` — append a confirmed 3-line common-law ruling to `.rosetta/precedents.md`.
+- `/rosetta status` — read-only snapshot of the active session, `mprotect` lock, heat alerts, and precedent count.
 
 ## Command routing
 
-Read the command argument after `/rosetta`:
-- `status`: provide a read-only snapshot; do not change files or task state.
-- `tasks`: list active tasks and identify blocked or stale work.
-- `next`: select the highest-priority unblocked task, inspect its artifacts, then continue its next action when authorized. If all tasks are blocked, explain the blockers instead of pretending there is an actionable task.
-- `revise`: load `references/revise.md` and update affected specifications for new/changed requirements (with impact analysis, version bump, `status: proposed`, and `## History`) before requesting approval.
-- `start` or no argument: follow the Start procedure below. If the user describes a follow-up, resume the matching work item instead of creating a duplicate.
+Read the argument after `/rosetta`:
+- `blind`: load ONLY `references/reverse-bdd.md` and run `rosetta bundle-blind`. Never read the original prompt or `verdict.yaml`.
+- `prosecute`: load `references/advocatus.md`, read `.rosetta/precedents.md`, `verdict.yaml`, `evidence.json`, and `reverse_bdd.md`, and audit for the 7 informal fallacies.
+- `precedent`: record a confirmed ruling with `rosetta precedent add --fallacy ... --incident ... --principle ... [--golden-test ...]`.
+- `status`: run `rosetta status` (read-only).
+- `start` or no argument: run the 2-Layer loop below.
 
+## 2-Layer Disputatio Loop (`/rosetta start`)
 
-## Start procedure
+1. **Layer 1 — Enthymeme Unpacker & 5-Line Verdict (`references/judgment.md`)**
+   - Before writing any code, confess **3 hidden premises** omitted from the user's request with crisp options.
+   - Wait for the **Human Judge** to confirm the premises.
+   - Write a concise `.rosetta/sessions/<session_id>/verdict.yaml` (premises, 3-5 line `causal_chain` with `perm: W` / `perm: R (call required)`, and `keep_invariants`).
+2. **Layer 2 — Deterministic Implementation (`references/implementation.md`)**
+   - Activate `mprotect` lock: `rosetta lock .rosetta/sessions/<session_id>/verdict.yaml`.
+   - Follow **Aquinas-First Protocol**: before writing a single line of code, state **3 Objections** (strongest counterexamples/edge cases) and **Rebuttal** (failure & compensation rules).
+   - Implement strictly within `perm: W` symbols (and new files).
+   - Run `rosetta check`. On `SEGFAULT` (`PROT_READ` violation), stop immediately—do not bypass or edit outside scope; escalate a `PAGE FAULT` report to the Human Judge for `W` expansion.
+   - Run `rosetta trace <pytest_target>` to execute tests, collect static/dynamic call traces, and emit `evidence.json`.
+3. **Layer 1 — Blind Reverse-BDD (`references/reverse-bdd.md`)**
+   - Run `rosetta bundle-blind` and pass ONLY that isolated output to a clean blind audit (subagent or fresh context without the user prompt or `verdict.yaml`). Save 3-5 lines of Given-When-Then to `reverse_bdd.md`.
+4. **Layer 1 — Advocatus Diaboli (`references/advocatus.md`)**
+   - Audit diff, tests, trace, `reverse_bdd.md`, and `.rosetta/precedents.md` against the **7 Informal Fallacies** (mandatory when `heat.json` flags a hot symbol).
+   - If any count is found, write `indictment.md` and either fix the code or present a formal rebuttal to the Human Judge.
+5. **Human Judge Ruling & Common-Law Memory**
+   - Present `reverse_bdd.md` (5-second semantic check), `indictment.md` (if any), and test/trace status to the Human Judge.
+   - Never auto-approve or auto-merge. When a ruling establishes a durable rule or confirms a fallacy, record a 3-line precedent via `rosetta precedent add`.
 
-1. Read `.harness/governance/principles.md` and the relevant project instructions.
-2. Load `references/start.md` and `references/verify.md`. Start from the end-to-end business process (BDD perspective) so screens and steps stay cohesive, while authoring separate typed specifications (`requirements`, `data`, `interface`, `technical`, `quality`, `verification`) and keeping decision history.
-3. If project-wide baseline specs (`requirements.project.prd`, `technical.project.stack`, `data.project.schema`) are not defined yet, capture the overall PRD / requirements first, inspect the repo, and confirm the baseline tech stack, overall DB schema map, query conventions, and migration strategy (e.g., Flyway, Alembic, Prisma) before refining features into BDD flows.
-4. Determine whether this is a new task or continuation. Reuse the existing work item when the intent is continuous; do not create a new work ID for every follow-up.
-5. Create or update `.harness/work/<work-id>/task.json` through `rosetta task create/update`. Keep title, status, priority, next_action, and blocked_reason current. Preserve the original request in `requirements.md`.
-6. Orchestrate Requirement → Baseline Check → Business Process (BDD) & Typed Specifications → Review/Approval → Route → Context → Implement → Verify → Record. Update task status at phase transitions and after blockers or verification outcomes.
-7. Stop for user input only when a material ambiguity or explicit specification approval is required. Do not implement selected specifications unless they and their transitive prerequisites have status: approved.
-8. Report what changed, current task state, next action, what was actually verified, and what remains unresolved.
+## Non-goals (Anti-overfitting guardrails)
 
-## Operating rules
-
-- `revise`: inspect affected specs via `rosetta spec impact --id <spec-id>`, revise impacted specs (increment `version`, set `status: proposed`, append `## History`), run `rosetta spec validate` and `rosetta spec graph`, and stop for explicit approval before implementing code changes.
-- `status`: run `rosetta status` and explain current phase, blockers, and next action. Do not modify task state.
-- `next`: run `rosetta next`, inspect the selected task's artifacts and repository state, then continue only if the next action is clear and authorized.
-- `tasks`: run `rosetta tasks`; show active tasks by priority and state. Include closed tasks only when asked.
-- After a meaningful phase transition, update task metadata with `rosetta task update`. Use `blocked` with a concrete `--blocked-reason` when progress depends on user input or an external condition. Clear the blocker when unblocked.
-- Mark `completed` only after implementation and relevant verification are finished; otherwise use `verifying`, `blocked`, or `in_progress` accurately.
-- Choose a stable, concise work ID. Reuse the active work item when the user is continuing it; do not create a new one for every message.
-- Ask one focused question when missing information changes business meaning, acceptance criteria, security, permissions, or causes an irreversible side effect. Otherwise choose the smallest safe option and record the assumption.
-- Never fabricate requirements, approvals, test results, source references, or runtime behavior.
-- Do not manually edit generated files under `.harness/generated/`.
-- Preserve unrelated user changes and keep implementation within the approved scope.
-- Distinguish structural validation from semantic correctness. Never claim verification unless the relevant checks actually ran.
-- If the CLI is unavailable, perform the workflow manually where possible and state which structural checks could not run.
+- **No upfront codification**: Do NOT write bulky upfront specification libraries or ontology graphs before coding. Start with an empty `.rosetta/precedents.md`.
+- **No automated verdict**: Neither Blind Reverse-BDD nor Advocatus Diaboli may auto-approve or auto-merge. Final judgment always belongs to the Human Judge.
+- **No prompt bloat**: Keep `verdict.yaml` around 5-10 lines and each precedent in `precedents.md` strictly to 3 lines.
 
 ## CLI boundary
 
-The CLI commands `scan`, `spec validate/graph/impact/approve`, `impact validate`, and `context` are implementation utilities for the agent. Invoke them as needed; they are not a checklist for the user.
+The CLI handles deterministic locking, AST/diff enforcement, tracing, blind bundling, precedent appending, and heat tracking. It never calls LLM APIs directly.
 
 Resolve the CLI binary in this priority order (prefer project-local execution without network calls):
-1. Project-local isolated CLI: `.harness/.venv/bin/rosetta <command>` (Windows: `.harness/.venv/Scripts/rosetta.exe`)
+1. Project-local isolated CLI: `.rosetta/.venv/bin/rosetta <command>` (Windows: `.rosetta/.venv/Scripts/rosetta.exe`)
 2. Active repo development checkout (only when developing agent-rosetta itself): `uv run rosetta <command>`
 3. Local PATH binary (if installed): `rosetta <command>`
 4. Offline uv cache fallback: `uvx --offline --from git+https://github.com/00700lsm/agent-rosetta.git rosetta <command>`
@@ -90,13 +86,14 @@ Resolve the CLI binary in this priority order (prefer project-local execution wi
 """
 
 AGENT_BLOCK = f"""{BEGIN}
-## agent-rosetta
+## agent-rosetta (Rosetta Disputatio v1.0)
 
 For feature work, bug fixes, refactoring, and behavior changes, invoke
-`/rosetta start` and follow .agents/skills/rosetta/SKILL.md.
+`/rosetta start` and follow `.agents/skills/rosetta/SKILL.md`.
 
-The Skill coordinates the full workflow. Do not ask the user to run internal
-scan, spec, impact, or context CLI commands.
+Never write code before confirming hidden premises and locking a 5-line
+`verdict.yaml`. Respect `PROT_READ` boundaries enforced by `rosetta check`,
+and leave final semantic judgment to the Human Judge.
 {END}"""
 
 CLAUDE_BLOCK = f"""{BEGIN}
@@ -105,7 +102,7 @@ CLAUDE_BLOCK = f"""{BEGIN}
 @AGENTS.md
 
 For feature work, invoke `/rosetta start` using
-.claude/skills/rosetta/SKILL.md.
+`.claude/skills/rosetta/SKILL.md`.
 {END}"""
 
 GEMINI_BLOCK = f"""{BEGIN}
@@ -114,35 +111,170 @@ GEMINI_BLOCK = f"""{BEGIN}
 @./AGENTS.md
 
 For feature work, invoke `/rosetta start` using
-.agents/skills/rosetta/SKILL.md.
+`.agents/skills/rosetta/SKILL.md`.
 {END}"""
 
 COPILOT_BLOCK = f"""{BEGIN}
 # agent-rosetta
 
-Follow the repository's root AGENTS.md as the shared development contract.
+Follow the repository's root `AGENTS.md` as the shared development contract.
 For feature work, bug fixes, refactoring, and behavior changes, invoke
-`/rosetta start` and follow .agents/skills/rosetta/SKILL.md.
+`/rosetta start` and follow `.agents/skills/rosetta/SKILL.md`.
 
-Preserve the user's original intent, surface material ambiguity, keep changes
-within the approved scope, and report only verification that actually ran.
+Unpack hidden premises before coding, stay within `perm: W` symbol locks,
+and verify behavior via Blind Reverse-BDD and Advocatus Diaboli.
 {END}"""
 
 CURSOR_RULE = """---
-description: Intent-preserving development workflow for this repository
+description: Rosetta Disputatio 2-Layer Philosopher-Judge coding harness
 alwaysApply: true
 ---
 
-Follow the root AGENTS.md as the shared project instruction file.
+Follow the root `AGENTS.md` as the shared project instruction file.
 
 For feature work, bug fixes, refactoring, and behavior changes, invoke
-`/rosetta start` and follow .agents/skills/rosetta/SKILL.md.
-Preserve user intent, surface material ambiguity, avoid unrelated changes,
-and report verification evidence honestly.
+`/rosetta start` and follow `.agents/skills/rosetta/SKILL.md`.
+Unpack hidden premises first, obey `mprotect` `W/R` locks, and leave final
+judgment to the Human Judge.
 """
+
+REFERENCE_FILES: dict[str, str] = {
+    "judgment.md": """# Layer 1 — Judgment: Enthymeme Unpacker & 5-Line Verdict
+
+## 1. Enthymeme Unpacker (Before any code)
+
+Natural-language requests are enthymemes with omitted premises (e.g., "add order cancellation").
+Do NOT guess missing premises or overthink silently. Before writing code:
+
+1. Confess **3 Hidden Premises** missing from the request (state eligibility, failure/rollback rules, downstream side effects, or permission scope).
+2. Present crisp options for each premise (2-3 concrete choices per premise).
+3. **Stop and wait** until the Human Judge selects or confirms the premises.
+
+## 2. Causal Action-Function Chain (`verdict.yaml`)
+
+Once premises are confirmed, write `.rosetta/sessions/<session_id>/verdict.yaml` (keep concise, ~5-10 lines):
+
+```yaml
+task: "One-line task summary"
+premises:
+  - "Confirmed premise 1"
+  - "Confirmed premise 2"
+causal_chain:
+  - step: "When trigger"    | symbol: "pkg.module.target_fn"  | perm: "W"
+  - step: "And side effect" | symbol: "pkg.other.downstream"  | perm: "R (call required)"
+  - step: "Then outcome"    | symbol: "pkg.third.finalize"    | perm: "R (call required)"
+keep_invariants:
+  - "Existing invariant or symbol that must never change"
+```
+
+Rules:
+- `perm: W` opens a symbol for `PROT_WRITE` in Layer 2 `mprotect`. Every other existing symbol in the repository remains `PROT_READ`.
+- `perm: R (call required)` forbids modifying that symbol while requiring Layer 2 trace verification that the call actually occurs.
+- Keep `verdict.yaml` short. Never write upfront multi-page specifications.
+""",
+    "implementation.md": """# Layer 2 — Implementation: mprotect, Aquinas-First & Trace
+
+## 1. Lock the session (`rosetta lock`)
+
+Run:
+```bash
+.rosetta/.venv/bin/rosetta lock .rosetta/sessions/<session_id>/verdict.yaml
+```
+Inspect any `heat_alerts`: if a symbol exceeds the failure heat threshold, keep edits minimal and treat Advocatus Diaboli audit as **mandatory**.
+
+## 2. Aquinas-First Protocol (Order of generation)
+
+Before writing a single line of implementation code, output two brief blocks first so attention passes through counterexamples before code generation:
+
+1. **Objections (3 strongest counterexamples)**: Three concrete edge cases, invalid states, or failure paths that could break this implementation.
+2. **Rebuttal (failure & compensation conditions)**: Exact guard conditions, error handling, and rollback/compensation rules that prevent those failures.
+
+## 3. Implement within `PROT_WRITE` boundaries
+
+- Edit ONLY symbols marked `perm: W` (and newly created files).
+- Add invariant assertions where appropriate (e.g., `assert stock >= 0`).
+- Write honest tests that exercise the real causal chain instead of mocking away required downstream calls.
+
+## 4. Hard Gates (`rosetta check` & `rosetta trace`)
+
+1. Enforce symbol boundaries:
+   ```bash
+   .rosetta/.venv/bin/rosetta check
+   ```
+   - If `SEGFAULT` (`PAGE FAULT`) is reported, **STOP**. Do not silently edit outside `perm: W`. Escalate a `PAGE FAULT` report to the Human Judge requesting `W` permission expansion on `verdict.yaml`, then re-run `rosetta lock`.
+2. Run tests and capture static + dynamic execution traces:
+   ```bash
+   .rosetta/.venv/bin/rosetta trace <pytest_target>
+   ```
+   - Must exit `0` (all tests pass) and write `.rosetta/sessions/<session_id>/evidence.json`.
+   - Check `missing_required_calls` in `evidence.json` before handing off to Layer 1.
+""",
+    "reverse-bdd.md": """# Layer 1 — Blind Reverse-BDD (Isolated Back-Translation)
+
+## Strict Isolation Principle
+
+- **DO NOT READ** the user's original prompt, chat requirements, `verdict.yaml`, or `premises`.
+- Input ONLY the isolated output of:
+  ```bash
+  .rosetta/.venv/bin/rosetta bundle-blind
+  ```
+- Prefer delegating this step to a fresh subagent/context that receives ONLY the `bundle-blind` text and this fixed instruction.
+
+## Output Format (3-5 lines, save to `reverse_bdd.md`)
+
+Translate the observed `[git diff + static calls + dynamic trace + test summary]` back into plain Given-When-Then behavior:
+
+```markdown
+# Blind Reverse-BDD (I')
+
+- **Given** <actual preconditions enforced in code>
+- **When** <triggering function/event>
+- **Then** <actual state changes and downstream calls observed in trace>
+- **Missing / Risk**: <unhandled failure paths, missing rollbacks, or unexpected side effects observed in diff>
+```
+
+Keep this prompt fixed and project-independent to maximize prompt-cache reuse.
+""",
+    "advocatus.md": """# Layer 1 — Advocatus Diaboli (7 Informal Fallacies & Precedent Audit)
+
+Adopt the role of a strict **Prosecutor**, not a polite reviewer.
+Inspect `verdict.yaml`, `evidence.json` (diff + static/dynamic trace + `missing_required_calls`), `reverse_bdd.md`, and `.rosetta/precedents.md`.
+
+## The 7 Informal Fallacies
+
+Check every submission against all 7 counts:
+
+1. **선결문제 요구 (Begging the Question / Circularity)**: Tests mirror the freshly written implementation or mock everything so they only prove "my code did what I typed", not the requirement.
+2. **애매어의 오류 (Equivocation)**: User terms ("cancel", "delete", "discount") subtly shift meaning in code while reusing the same name.
+3. **허수아비 공격 (Strawman)**: Hard real-world conditions were silently replaced with an easier condition and reported as complete.
+4. **논점 일탈 (Red Herring)**: Unrelated refactors, renames, or noisy logging dilute or obscure the core change.
+5. **성급한 일반화 (Hasty Generalization)**: Unjustified abstract base classes, factories, or config layers added where a simple branch suffices.
+6. **침묵으로부터의 논증 (Argument from Silence)**: Assuming failure will never occur because the user did not spell out error/rollback paths.
+7. **비약의 오류 (Non Sequitur)**: Broken causal chain (e.g., required downstream call missing in trace) or integration mocked out while claiming end-to-end behavior is verified.
+
+## Precedent & Verdict Procedure
+
+1. Check `.rosetta/precedents.md` for any violated prior rulings.
+2. If **>= 1 count** or precedent violation is found:
+   - Write `.rosetta/sessions/<session_id>/indictment.md` citing the exact fallacy, code/trace evidence, and violated precedent (if any).
+   - Record failure heat if confirmed: `rosetta heat bump --symbol <sym> --kind indictment`.
+   - Require the implementer to either fix the code and re-run Layer 2 gates, or submit a rebuttal to the Human Judge.
+3. If **0 counts** are found: report `NO INDICTMENT` with brief evidence, and hand off `reverse_bdd.md` + `evidence.json` to the **Human Judge** for final ruling.
+4. After the Human Judge confirms a guilty ruling or declares a permanent principle, record a 3-line precedent:
+   ```bash
+   .rosetta/.venv/bin/rosetta precedent add \\
+     --fallacy "애매어의 오류" --fallacy "비약의 오류" \\
+     --incident "<what happened>" \\
+     --principle "<confirmed rule>" \\
+     --golden-test "tests/golden/test_precedent_001.py"
+   ```
+""",
+}
+
 
 def _digest(content: str) -> str:
     return hashlib.sha256(content.replace("\r\n", "\n").encode("utf-8")).hexdigest()
+
 
 def _safe_target(root: Path, relative: str) -> Path:
     target = root / relative
@@ -152,6 +284,7 @@ def _safe_target(root: Path, relative: str) -> Path:
         if current.is_symlink():
             raise ValueError(f"Refusing to write through symlink: {relative}")
     return target
+
 
 def _atomic_write(path: Path, content: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -165,6 +298,7 @@ def _atomic_write(path: Path, content: str) -> None:
         if temporary.exists():
             temporary.unlink()
 
+
 def _load_manifest(root: Path) -> dict[str, Any]:
     path = _safe_target(root, MANIFEST.as_posix())
     if not path.exists():
@@ -173,18 +307,26 @@ def _load_manifest(root: Path) -> dict[str, Any]:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
         raise ValueError(f"Cannot read agent installation manifest: {exc}") from exc
-    if (not isinstance(data, dict) or data.get("schema_version") != 1
-            or not isinstance(data.get("files"), dict)
-            or not isinstance(data.get("blocks"), dict)
-            or not isinstance(data.get("profiles", []), list)):
-        raise ValueError("Invalid .harness/agent-install.json format")
+    if (
+        not isinstance(data, dict)
+        or data.get("schema_version") != 1
+        or not isinstance(data.get("files"), dict)
+        or not isinstance(data.get("blocks"), dict)
+        or not isinstance(data.get("profiles", []), list)
+    ):
+        raise ValueError(f"Invalid {MANIFEST.as_posix()} format")
     for mapping in (data["files"], data["blocks"]):
         for key, value in mapping.items():
-            if (not isinstance(key, str) or not isinstance(value, str)
-                    or len(value) != 64 or any(c not in "0123456789abcdef" for c in value)):
+            if (
+                not isinstance(key, str)
+                or not isinstance(value, str)
+                or len(value) != 64
+                or any(c not in "0123456789abcdef" for c in value)
+            ):
                 raise ValueError("Invalid hash in agent installation manifest")
     data.setdefault("profiles", [])
     return data
+
 
 def _extract_block(content: str) -> str | None:
     start, end = content.find(BEGIN), content.find(END)
@@ -194,7 +336,8 @@ def _extract_block(content: str) -> str | None:
         raise ValueError("Malformed agent-rosetta managed block")
     if content.find(END, end + len(END)) >= 0:
         raise ValueError("Duplicate agent-rosetta managed block")
-    return content[start:end + len(END)]
+    return content[start : end + len(END)]
+
 
 def _merge_block(existing: str, block: str) -> str:
     current = _extract_block(existing)
@@ -203,194 +346,6 @@ def _merge_block(existing: str, block: str) -> str:
         return existing + separator + "\n" + block + "\n"
     return existing.replace(current, block, 1)
 
-REFERENCE_FILES = {
-    "start.md": """# Start — Specification-Driven Workflow
-
-## Purpose
-
-Coordinate one task from the user's request through approved specifications, implementation, verification, and recorded evidence. The workflow is flow-based; it does not require an autonomous agent loop.
-
-## Task lifecycle
-
-Each work item has task metadata beside its original request and task-specific artifacts. Treat task.json as the current operational snapshot and ledger.jsonl as append-only history.
-
-Statuses: planned, designing, awaiting_approval, ready, in_progress, blocked, verifying, completed, cancelled.
-
-## 1. Capture requirements & check project baseline
-
-- Preserve the user's request in the active work directory's requirements.md.
-- Identify outcomes, scope, exclusions, constraints, actors, and unresolved questions.
-- Separate confirmed facts, assumptions, proposals, and open questions.
-- **Project-wide baseline check**: Maintain three project-level master specifications when starting a repository (or update them when overall scope/architecture changes). If they do not exist yet, capture the user's PRD first, inspect existing manifests, config, migration folders, and source code, then ask the user for anything unconfirmed before designing features:
-  - Overall PRD (`requirements.project.prd` at `.harness/specifications/requirements/prd.md`): **system purpose (why this system exists & business problem solved)**, **master actor/role & permission table** (including whether features are for all users, guests, or specific roles), overall scope & exclusions, and the master map of core business processes.
-  - Tech stack (`technical.project.stack` at `.harness/specifications/technical/stack.md`): language, runtime, framework, architecture/module conventions, build & test tooling.
-  - Overall DB & migration (`data.project.schema` at `.harness/specifications/data/schema.md`): database engine, core entity/table map, schema ownership, query style (ORM, query builder, raw SQL), and migration strategy (e.g., Flyway, Liquibase, Alembic, Prisma, SQL scripts), linking to authoritative DDL/migrations.
-- Keep task-specific raw requests in `.harness/work/<work-id>/requirements.md` while keeping the project-wide PRD authoritative in `requirements.project.prd`.
-- Ask one focused question when ambiguity changes business meaning, security, permissions, data integrity, compatibility, or irreversible side effects.
-
-## 2. Refine PRD into business process (BDD) & typed specifications
-
-Refine the overall PRD (`requirements.project.prd`) into two complementary layers so features stay grounded in a cohesive user/business process instead of becoming fragmented screens or isolated functions:
-
-1. **Business process first (`behavior/`, BDD perspective)**:
-   - Refine each core process from `requirements.project.prd` directly into an end-to-end business workflow using four mandatory sections:
-     1. **Purpose & target users (Why & Who)**: 1-3 lines stating the business purpose of this process (why users need it and what outcome it achieves), plus the exact target users/roles and their permission scope (e.g., `all users`, `guest`, or canonical roles from `requirements.project.prd` / `quality.security.rbac` such as `PM: edit`, `Group Lead: confirm`, `Executive: read-only`).
-     2. **Step-by-step workflow & role handoffs**: who starts, what they do, who takes over next, and where the process ends.
-     3. **State-action matrix**: for each business state, what each role can do, what is blocked, and **what next action the UI/system should guide the user toward** (prevents cluttered screens where users do not know what to do next).
-     4. **Work-situation BDD scenarios (Given/When/Then)**: describe connected real-world work journeys across steps and roles.
-   - **Anti-patterns to avoid in `behavior/`**: Do **not** turn `REQ-01, REQ-02...` into isolated 1:1 CRUD/button test cases, and do **not** mix low-level HTTP/API status codes (e.g., `403`, `409`) into `behavior/`—put API error contracts in `interface/` and technical test cases in `verification/`.
-   - Do **not** create a 1:1 `requirements.<domain>.<feature>` file for every `behavior` by default; only split out a feature-level `requirements.*` spec when a complex policy/regulation or shared requirement is depended on by multiple flows.
-2. **Supporting typed specifications separately (only what the task needs)**:
-   - `requirements/`: outcomes, scope, exclusions, constraints, acceptance obligations
-   - `behavior/`: end-to-end business processes, BDD scenarios, state transitions, exceptions
-   - `data/`: data ownership, schema constraints, migration strategy (e.g., Flyway, Alembic, Prisma), query conventions
-   - `interface/`: API, event, integration, error, and compatibility contracts
-   - `technical/`: tech stack, architecture, component responsibilities, runtime and implementation constraints
-   - `quality/`: security, performance, reliability, accessibility, UX flow consistency, operations
-   - `verification/`: checks and evidence that verify other specifications
-
-Each normative specification must have YAML frontmatter:
-
-```yaml
----
-id: behavior.account.login
-type: behavior
-status: proposed
-version: 1
-depends_on:
-  - requirements.account.login
-references: []
-implements: []
-verifies: []
----
-```
-
-- IDs are stable and globally unique.
-- `depends_on` lists strict upstream prerequisites (DAG, approval-gated, assembled in topological order). Avoid pointing every feature directly at a large master PRD via `depends_on` if it would cause unnecessary approval lockouts; prefer domain-level requirements for `depends_on` and link `requirements.project.prd` or `data.project.schema` via `references` (or use `--max-depth` when summarizing ancestors).
-- `references` links adjacent business processes, shared UX/navigation flows, or cross-cutting rules (cycles allowed, non-blocking, included as 1-hop reference context by default).
-- `implements` and `verifies` express realization and verification traceability and participate in reverse impact analysis.
-- **Revision history**: Include a concise `## History` section at the bottom of each specification recording date/version, what changed, why, and the related `work_id` whenever a spec is created or revised. Keep `.harness/work/<work-id>/ledger.jsonl` as the append-only execution and approval log.
-- Do not create empty speculative specs; create only what the baseline or task needs.
-
-Keep authoritative sources authoritative: link to migrations/DDL, OpenAPI definitions, package manifests, deployment files, and source code rather than duplicating volatile facts in Markdown.
-
-Typed Markdown specifications are the only normative design artifacts. Set status to approved only after explicit user review and approval.
-
-## 3. Validate and review
-
-- Run rosetta spec validate to check metadata, references, and dependency cycles.
-- Run rosetta spec graph to generate .harness/graph/graph.json after validation.
-- Present material decisions and unresolved questions to the user.
-- Do not implement material behavior or architecture changes before explicit approval.
-- After the user explicitly approves, run `rosetta spec approve --work-id <work-id>` (or `--id <spec-id>`) to update `status: approved`, refresh `graph.json`, and record the approval in `ledger.jsonl`.
-- Structural validity is not semantic correctness.
-
-## 4. Route and assess impact
-
-- Inspect relevant code, tests, and generated observations.
-- Select relevant specification IDs in impact_brief.json under spec_ids.
-- Run rosetta spec impact --id <spec-id> to inspect downstream specifications when changing an existing specification.
-- Run rosetta impact validate and rosetta context when available.
-- Context assembly includes selected specifications and their `depends_on` prerequisites in topological order, plus 1-hop `references` in a separate non-normative section by default (use `--no-references` to omit or `--max-depth N` to summarize deep prerequisites). Do not load the entire specification library by default.
-
-## 5. Implement
-
-- Make the smallest change that satisfies approved requirements and behavior.
-- Preserve existing conventions and unrelated work.
-- Do not expand scope without explaining why and obtaining approval when intent changes.
-- Add or update tests corresponding to verification specifications and approved behavior.
-
-## 6. Verify and record
-
-Run relevant structural, static, unit, integration, behavioral, regression, and (for changes involving permissions, state transitions, numeric/financial logic, DB writes, or external input) adversarial/abuse-case BDD checks per `references/verify.md`. Record exact commands and outcomes. Distinguish PASS, FAIL, SKIPPED, and BLOCKED. Never claim semantic proof from graph validation or passing tests alone.
-
-## Completion report
-
-Summarize delivered behavior, specifications changed, implementation areas, verification evidence, and remaining uncertainty.
-""",
-    "verify.md": """# Verification — Evidence and Limits
-
-## Verification layers
-
-1. **Structural** — required files, schemas, references, and artifact shape.
-2. **Static** — linting, type checks, dependency checks, and code analysis.
-3. **Unit** — isolated functions and domain rules.
-4. **Integration** — interactions between components, storage, and external services.
-5. **Behavioral** — each approved behavior specification against actual behavior.
-6. **Regression** — existing behavior and compatibility not intended to change.
-7. **Adversarial / Abuse-case BDD** — malicious, malformed, or edge-case attempts to break permissions, state integrity, calculations, or inputs.
-
-Choose only layers relevant to the change, but explain important omissions.
-
-## Adversarial / Abuse-case BDD hardening (final pass)
-
-After normal happy-path and behavioral checks pass, run a focused abuse-case BDD pass when the change touches **permissions/roles, state transitions, financial/numeric calculations, DB writes, or external user input** (skip for trivial copy/style-only edits). Record these scenarios under `.harness/specifications/verification/` (linked via `verifies`), not inside `behavior/`.
-
-Check only the categories relevant to the change:
-- **Authorization & IDOR**: lower roles calling privileged endpoints directly, or accessing/modifying another user's or group's resource ID.
-- **State tampering**: forcing edits/deletes on locked/finalized states (e.g., `CONFIRMED`/closed) or skipping required workflow steps.
-- **Boundary & numeric errors**: division by zero, negative/overflow amounts, missing required fields, empty/extreme strings.
-- **Concurrency & duplicate submission**: double-clicks or parallel requests attempting duplicate creation or double confirmation.
-- **Malicious input & data leakage**: oversized payloads, injection/XSS vectors, or error responses leaking stack traces or sensitive fields.
-
-If any abuse-case scenario exposes a gap, harden the implementation, add a regression test, and re-run verification. Passing abuse-case scenarios reduces real-world defects and security gaps, but does not prove complete security.
-
-## Evidence rules
-
-- Execute commands; do not infer success from configuration or source inspection.
-- Capture exact commands, exit status, and meaningful output in the work ledger.
-- Distinguish PASS, FAIL, SKIPPED, and BLOCKED.
-- If a test cannot run due to environment or missing dependencies, report that limitation.
-- A passing test suite does not prove all business behavior is correct.
-- Structural validation and static scanning are not semantic proof. The `approved` status records human review; it is not a cryptographic signature.
-- Do not claim coverage for scenarios that have no corresponding test or observed manual check.
-
-## Completion criteria
-
-A task is complete only when the approved scope is implemented, relevant verification has been run or explicitly marked blocked/skipped, and remaining uncertainty is visible to the user.
-""",
-    "revise.md": """# Revise — Updating Existing Specifications
-
-## Purpose
-
-Update existing Markdown specifications under `.harness/specifications/` when requirements are added, changed, or refined (for example, turning a feature checklist into a cohesive business-process BDD spec), without losing prior intent or missing downstream impact.
-
-## 1. Identify target specs & assess impact first
-
-1. Read the user's new or changed requirements and locate the directly affected specification(s).
-2. Check whether project-wide baselines (`requirements.project.prd`, `data.project.schema`, `technical.project.stack`) are also affected.
-3. Run `rosetta spec impact --id <spec-id>` for each target spec to surface:
-   - `[depends_on]` transitive downstream specs
-   - `[verifies]`, `[implements]`, `[references]` chained review candidates
-   - `[same-domain (unlinked)]` specs in the same domain that may have missing links
-4. Do not automatically mark downstream specs stale or rewrite unrelated specs; determine whether their meaning is actually affected.
-
-## 2. Revise specifications cleanly
-
-For each specification that genuinely needs changes:
-
-- Increment `version` in YAML frontmatter (e.g., `1` -> `2`).
-- Set `status: proposed` so unapproved revisions cannot silently enter implementation.
-- Preserve existing intent and unaffected sections; update only what the change requires.
-- If revising a `behavior/` spec, enforce the 4-part business-process structure:
-  1. Purpose & target users (why this process exists + exact users/roles & permissions, e.g., all users or canonical roles)
-  2. Workflow & role handoffs (who acts, what changes, who takes over next)
-  3. State-action matrix (allowed actions, blocked actions, guided next action per state)
-  4. Work-situation BDD scenarios (avoid 1:1 `REQ-*` CRUD checklists and keep HTTP status codes in `interface/`)
-- Add missing `references` / `depends_on` / `verifies` links if `[same-domain (unlinked)]` revealed a real connection.
-- Append a concise entry to `## History` at the bottom of each revised spec: date, new version, `work_id`, what changed, and why.
-
-## 3. Validate, review, and approve
-
-1. Run `rosetta spec validate` and `rosetta spec graph` to verify structural integrity and refresh `.harness/graph/graph.json`.
-2. Update task metadata (`rosetta task update --work-id <id> --status awaiting_approval ...`) when part of an active work item.
-3. Present a clear diff summary to the user:
-   - Which specs were revised (old version -> new version) and why
-   - Which downstream or same-domain specs were reviewed and whether they needed changes
-   - Any open questions or trade-offs
-4. Wait for explicit user approval. Once approved, run `rosetta spec approve --work-id <id>` (or `--id <spec-id>`), then proceed to implementation only if the user requested code changes.
-"""
-}
 
 def _skill_tree() -> dict[str, str]:
     return {
@@ -398,8 +353,9 @@ def _skill_tree() -> dict[str, str]:
         **{f".agents/skills/rosetta/references/{name}": content for name, content in REFERENCE_FILES.items()},
     }
 
+
 def _desired(profiles: set[str]) -> tuple[dict[str, str], dict[str, str]]:
-    files = {f".harness/{path}": content for path, content in HARNESS_FILES.items()}
+    files = {f"{ROSETTA_DIR}/{path}": content for path, content in MANAGED_ROSETTA_FILES.items()}
     skill_files = _skill_tree()
     files.update(skill_files)
     if "claude" in profiles:
@@ -418,6 +374,7 @@ def _desired(profiles: set[str]) -> tuple[dict[str, str], dict[str, str]]:
         blocks[".github/copilot-instructions.md"] = COPILOT_BLOCK
     return files, blocks
 
+
 def _resolve_profiles(value: str | list[str] | None) -> set[str]:
     if value is None or value == "all":
         return set(PROFILES)
@@ -429,6 +386,7 @@ def _resolve_profiles(value: str | list[str] | None) -> set[str]:
     if unknown:
         raise ValueError("Unknown agent profile(s): " + ", ".join(sorted(unknown)))
     return values
+
 
 def install_agents(root: Path, profiles: str | list[str] | None = None, *, dry_run: bool = False) -> dict[str, Any]:
     """Install/update managed project adapters without overwriting user edits."""
@@ -531,18 +489,19 @@ def install_agents(root: Path, profiles: str | list[str] | None = None, *, dry_r
         "version": __version__,
     }
 
+
 def update_agents(root: Path, profiles: str | list[str] | None = None, *, dry_run: bool = False) -> dict[str, Any]:
     """Update the previously selected profiles, defaulting to the manifest."""
     root = Path(root).resolve()
-    if not (root / ".harness").is_dir():
-        raise ValueError("agent-rosetta is not initialized in this project; run rosetta init first")
+    if not (root / ROSETTA_DIR).is_dir():
+        raise ValueError(f"agent-rosetta is not initialized in this project ({ROSETTA_DIR}/ missing); run rosetta init first")
     state = _load_manifest(root)
     selected = profiles if profiles is not None else state.get("profiles") or "all"
     return install_agents(root, selected, dry_run=dry_run)
 
 
 def _local_cli_paths(root: Path) -> tuple[Path, Path, Path]:
-    venv_dir = _safe_target(root, ".harness/.venv")
+    venv_dir = _safe_target(root, f"{ROSETTA_DIR}/.venv")
     if os.name == "nt":
         return venv_dir, venv_dir / "Scripts" / "python.exe", venv_dir / "Scripts" / "rosetta.exe"
     return venv_dir, venv_dir / "bin" / "python", venv_dir / "bin" / "rosetta"
@@ -556,7 +515,7 @@ def _default_cli_source() -> str:
 
 
 def install_local_cli(root: Path, *, source: str | None = None, dry_run: bool = False) -> dict[str, Any]:
-    """Install or update the project-isolated CLI under .harness/.venv."""
+    """Install or update the project-isolated CLI under .rosetta/.venv."""
     root = Path(root).resolve()
     venv_dir, venv_python, venv_rosetta = _local_cli_paths(root)
     action = "UPDATE" if venv_rosetta.exists() else "INSTALL"
@@ -577,7 +536,7 @@ def install_local_cli(root: Path, *, source: str | None = None, dry_run: bool = 
             "dry_run": False,
             "action": "SKIP",
             "path": rel_bin,
-            "reason": "uv not found on PATH; skipped .harness/.venv setup",
+            "reason": f"uv not found on PATH; skipped {ROSETTA_DIR}/.venv setup",
         }
     venv_dir.parent.mkdir(parents=True, exist_ok=True)
     if not venv_python.exists():
@@ -588,7 +547,7 @@ def install_local_cli(root: Path, *, source: str | None = None, dry_run: bool = 
                 "dry_run": False,
                 "action": "WARN",
                 "path": rel_bin,
-                "reason": (created.stderr or created.stdout).strip() or "failed to create .harness/.venv",
+                "reason": (created.stderr or created.stdout).strip() or f"failed to create {ROSETTA_DIR}/.venv",
             }
     base_cmd = [uv_bin, "pip", "install", "--python", str(venv_python), "--reinstall-package", "agent-rosetta"]
     installed = subprocess.run([*base_cmd, "--offline", install_source], capture_output=True, text=True)

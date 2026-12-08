@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "agent-rosetta"
-version = "0.6.0"
-description = "Intent-preserving AI coding harness"
+version = "1.0.0"
+description = "Philosopher-Judge 2-Layer AI coding harness (Rosetta Disputatio)"
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }

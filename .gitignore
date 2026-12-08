@@ -5,5 +5,5 @@ __pycache__/
 dist/
 build/
 *.egg-info/
-.harness/02_generated/*.json
-.harness/generated/*.json
+.rosetta/.venv/
+.rosetta/active_session
